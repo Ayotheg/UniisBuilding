@@ -1,4 +1,5 @@
 import ProfileView from "@/components/profile/ProfileView";
+import MobileDock from "@/components/shell/MobileDock";
 
 export const metadata = {
   title: "My Profile",
@@ -7,5 +8,10 @@ export const metadata = {
 };
 
 export default function ProfilePage() {
-  return <ProfileView />;
+  return (
+    <div className="min-h-screen bg-[#F7F7F8] text-[#0B0C0E] pb-24 md:pb-10">
+      <ProfileView />
+      <MobileDock />
+    </div>
+  );
 }

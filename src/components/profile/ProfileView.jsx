@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  ArrowLeft,
   CaretRight,
   Buildings,
   RocketLaunch,
@@ -66,11 +67,20 @@ export default function ProfileView() {
 
   return (
     <div className="mx-auto max-w-xl px-4 py-6 sm:px-6 sm:py-10">
-      {/* Header Row: My Profile + Sign Out icon */}
+      {/* Header Row: Back + My Profile + Sign Out icon */}
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-title text-[26px] sm:text-[28px] font-bold tracking-[-0.03em] text-[#0B0C0E]">
-          My Profile
-        </h1>
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/discover"
+            aria-label="Back to Discover"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-[#525866] transition-colors duration-150 hover:bg-[#EFEFF2] hover:text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+          >
+            <ArrowLeft size={19} weight="regular" />
+          </Link>
+          <h1 className="font-title text-[26px] sm:text-[28px] font-bold tracking-[-0.03em] text-[#0B0C0E]">
+            My Profile
+          </h1>
+        </div>
 
         <button
           type="button"
