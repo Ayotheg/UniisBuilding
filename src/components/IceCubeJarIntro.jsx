@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CUBE_LOGOS } from "@/data/cubeLogos";
 
@@ -172,39 +172,49 @@ function GoogleMark() {
 }
 
 /**
- * Compute responsive cube dimensions and horizontal bounds so the jar works
- * naturally across mobile phones, tablets, laptops, and ultrawide desktops.
+ * Compute responsive cube dimensions and jar boundaries across mobile phones
+ * (portrait & landscape), tablets, laptops, and ultrawide desktops.
  */
 function getLayoutMetrics(viewportWidth, viewportHeight) {
-  let size = 54;
+  let widthBasedSize = 54;
   let sidePad = 12;
   let floorPad = 14;
 
   if (viewportWidth >= 1440) {
-    size = 82;
+    widthBasedSize = 82;
     sidePad = 32;
     floorPad = 20;
   } else if (viewportWidth >= 1024) {
-    size = 74;
+    widthBasedSize = 74;
     sidePad = 24;
     floorPad = 18;
   } else if (viewportWidth >= 640) {
-    size = 64;
+    widthBasedSize = 64;
     sidePad = 18;
     floorPad = 16;
   }
 
-  // Keep cubes safely inside visible screen bounds even when tilted up to ~20deg
+  // Cap cube size by viewport height so landscape phones stay roomy
+  const heightCap = Math.max(44, Math.floor(viewportHeight * 0.115));
+  const size = Math.min(widthBasedSize, heightCap);
+
   const rotMargin = Math.ceil(size * 0.14);
   const minX = sidePad + rotMargin;
   const minY = sidePad + rotMargin;
   const maxX = Math.max(minX, viewportWidth - sidePad - rotMargin - size);
-  const floorY = Math.max(size, viewportHeight - floorPad - rotMargin - size);
+  const floorY = Math.max(minY, viewportHeight - floorPad - rotMargin - size);
 
   return { size, minX, maxX, minY, floorY };
 }
 
-export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoogle }) {
+function normalizeAngleDeg(deg) {
+  return ((((deg + 180) % 360) + 360) % 360) - 180;
+}
+
+export default function IceCubeJarIntro({
+  logos = CUBE_LOGOS,
+  onContinueWithGoogle,
+}) {
   const router = useRouter();
   const jarRef = useRef(null);
   const cubeElsRef = useRef([]);
@@ -213,6 +223,7 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
   const wakeRef = useRef(null);
   const gravityRef = useRef({ x: 0, y: 0.84 });
   const enableSensorsRef = useRef(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   const handleContinue = useCallback(() => {
     if (typeof onContinueWithGoogle === "function") {
@@ -228,7 +239,8 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
     }
   }, []);
 
-  const nudgeCube = useCallback((index) => {
+  const nudgeCube = useCallback((e, index) => {
+    e.stopPropagation();
     if (typeof enableSensorsRef.current === "function") {
       enableSensorsRef.current();
     }
@@ -246,11 +258,12 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
     const jar = jarRef.current;
     if (!jar) return;
 
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let prefersReducedMotion = motionQuery.matches;
+    setReducedMotion(prefersReducedMotion);
 
     let metrics = getLayoutMetrics(jar.clientWidth, jar.clientHeight);
+    jar.style.setProperty("--cube-size", `${metrics.size}px`);
 
     const clampBody = (b) => {
       if (b.x < metrics.minX) b.x = metrics.minX;
@@ -261,11 +274,10 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
 
     const initBodies = (restingOnly) => {
       metrics = getLayoutMetrics(jar.clientWidth, jar.clientHeight);
+      jar.style.setProperty("--cube-size", `${metrics.size}px`);
       const { size, minX, maxX, floorY } = metrics;
       const usableW = Math.max(size, maxX - minX);
 
-      // On wide screens, cluster the initial drop into a balanced central column (~7-8 cubes wide)
-      // so the 18 cubes stack into a lush 2-3 row pile above the CTA, while still bouncing freely across full viewport walls.
       const dropSpan = Math.min(usableW, size * 7.5);
       const dropLeft = minX + (usableW - dropSpan) * 0.5;
       const maxCols = Math.max(4, Math.floor(dropSpan / (size + 4)));
@@ -275,7 +287,8 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
       return logos.map((_, idx) => {
         const col = idx % cols;
         const row = Math.floor(idx / cols);
-        const rowOffset = row % 2 === 1 ? Math.min(size * 0.4, colStep * 0.35) : 0;
+        const rowOffset =
+          row % 2 === 1 ? Math.min(size * 0.4, colStep * 0.35) : 0;
         const jitterX = (Math.random() - 0.5) * Math.min(18, size * 0.28);
         const baseX = Math.min(
           maxX,
@@ -283,10 +296,13 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
         );
 
         if (restingOnly) {
-          const restY = Math.max(12, floorY - row * (size - 2));
+          const restY = Math.max(metrics.minY, floorY - row * (size - 1));
           return {
             x: baseX,
             y: restY,
+            prevX: baseX,
+            prevY: restY,
+            prevAngle: 0,
             vx: 0,
             vy: 0,
             angle: (Math.random() - 0.5) * 14,
@@ -295,11 +311,13 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
           };
         }
 
-        // Simultaneous release just above the top edge in offset rows
         const spawnY = -size - 14 - row * (size * 1.15) - Math.random() * 24;
         return {
           x: baseX,
           y: spawnY,
+          prevX: baseX,
+          prevY: spawnY,
+          prevAngle: 0,
           vx: (Math.random() - 0.5) * 2.2,
           vy: 1.6 + Math.random() * 2.2,
           angle: (Math.random() - 0.5) * 28,
@@ -310,14 +328,11 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
     };
 
     const paintBodies = (bodies) => {
-      const { size } = metrics;
       for (let i = 0; i < bodies.length; i++) {
         const el = cubeElsRef.current[i];
         if (!el) continue;
         const b = bodies[i];
         clampBody(b);
-        el.style.width = `${size}px`;
-        el.style.height = `${size}px`;
         el.style.transform = `translate3d(${b.x.toFixed(2)}px, ${b.y.toFixed(2)}px, 0) rotate(${b.angle.toFixed(2)}deg)`;
       }
     };
@@ -339,13 +354,17 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
       const gx = gravityRef.current.x;
       const gy = gravityRef.current.y;
 
-      // 1. Integrate tilt-aware gravity, air drag, and glass wall/floor/ceiling collisions
+      // 1. Snapshot positions & integrate gravity, drag, and boundary collisions
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
+        b.prevX = b.x;
+        b.prevY = b.y;
+        b.prevAngle = b.angle;
+
         b.vx += gx * dt;
         b.vy += gy * dt;
         b.vx *= Math.pow(0.965, dt);
-        b.vAngle *= Math.pow(0.925, dt);
+        b.vAngle *= Math.pow(0.9, dt);
 
         b.x += b.vx * dt;
         b.y += b.vy * dt;
@@ -355,42 +374,50 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
           b.enteredJar = true;
         }
 
-        // Left wall
-        if (b.x < minX) {
-          b.x = minX;
-          b.vx = Math.abs(b.vx) * 0.34;
-          b.vAngle += b.vy * 0.12;
-        }
-        // Right wall
-        if (b.x > maxX) {
-          b.x = maxX;
-          b.vx = -Math.abs(b.vx) * 0.34;
-          b.vAngle -= b.vy * 0.12;
-        }
-        // Top ceiling (once inside jar, so upside-down tilt or shakes stay contained)
-        if (b.enteredJar && b.y < minY) {
+        // Clamp floor & ceiling BEFORE walls so floor cubes don't receive fake wall spin
+        if (b.y > floorY) {
+          b.y = floorY;
+          if (Math.abs(b.vy) > 1.3) {
+            b.vy = -b.vy * 0.22;
+          } else {
+            b.vy = 0;
+          }
+          b.vx *= 0.76;
+          if (Math.abs(b.vx) < 0.06) b.vx = 0;
+          const normAngle = normalizeAngleDeg(b.angle);
+          b.vAngle = b.vAngle * 0.7 - normAngle * 0.018 + b.vx * 0.06;
+          if (Math.abs(b.vAngle) < 0.04) b.vAngle = 0;
+        } else if (b.enteredJar && b.y < minY) {
           b.y = minY;
-          if (b.vy < -1.0) {
-            b.vy = -b.vy * 0.24;
+          if (b.vy < -1.3) {
+            b.vy = -b.vy * 0.22;
           } else {
             b.vy = 0;
           }
           b.vx *= 0.8;
         }
-        // Solid bottom floor (strictly inside viewport)
-        if (b.y > floorY) {
-          b.y = floorY;
-          if (Math.abs(b.vy) > 1.2) {
-            b.vy = -b.vy * 0.22;
+
+        // Left & right walls with bounce deadzone
+        if (b.x < minX) {
+          b.x = minX;
+          if (Math.abs(b.vx) > 0.85) {
+            b.vx = Math.abs(b.vx) * 0.32;
+            b.vAngle += b.vy * 0.1;
           } else {
-            b.vy = 0;
+            b.vx = 0;
           }
-          b.vx *= 0.78;
-          b.vAngle = b.vAngle * 0.74 - b.angle * 0.018 + b.vx * 0.08;
+        } else if (b.x > maxX) {
+          b.x = maxX;
+          if (Math.abs(b.vx) > 0.85) {
+            b.vx = -Math.abs(b.vx) * 0.32;
+            b.vAngle -= b.vy * 0.1;
+          } else {
+            b.vx = 0;
+          }
         }
       }
 
-      // 2. Solid stacking: 6-pass box-to-box overlap separation
+      // 2. Solid 6-pass box-to-box stacking solver (symmetric boundary checks + impact-only torque)
       const minDist = size - 1;
       for (let pass = 0; pass < 6; pass++) {
         for (let i = 0; i < bodies.length; i++) {
@@ -405,31 +432,85 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
             if (overlapX > 0 && overlapY > 0) {
               if (overlapY < overlapX) {
                 if (dy >= 0) {
-                  // a is above b — push a upward, only push b down if not on floor
+                  // a is above b
                   const bAtFloor = b.y >= floorY - 0.5;
-                  a.y -= overlapY * (bAtFloor ? 1.0 : 0.85);
-                  if (!bAtFloor) b.y += overlapY * 0.15;
-                  if (a.vy > 0) a.vy *= -0.14;
-                  a.vx *= 0.84;
-                  a.vAngle += (dx / size) * 0.32;
+                  const aAtCeiling = a.enteredJar && a.y <= minY + 0.5;
+                  if (bAtFloor) {
+                    a.y -= overlapY;
+                  } else if (aAtCeiling) {
+                    b.y += overlapY;
+                  } else {
+                    a.y -= overlapY * 0.85;
+                    b.y += overlapY * 0.15;
+                  }
+
+                  if (pass === 0) {
+                    const relVy = a.vy - b.vy;
+                    if (relVy > 1.4) {
+                      a.vAngle += (dx / size) * Math.min(2.2, relVy * 0.22);
+                      a.vy = -a.vy * 0.14;
+                    } else if (a.vy > 0) {
+                      a.vy = 0;
+                      const normAngle = normalizeAngleDeg(a.angle);
+                      a.vAngle = a.vAngle * 0.72 - normAngle * 0.012;
+                    }
+                    a.vx *= 0.84;
+                  }
                 } else {
-                  // b is above a — push b upward, only push a down if not on floor
+                  // b is above a
                   const aAtFloor = a.y >= floorY - 0.5;
-                  b.y -= overlapY * (aAtFloor ? 1.0 : 0.85);
-                  if (!aAtFloor) a.y += overlapY * 0.15;
-                  if (b.vy > 0) b.vy *= -0.14;
-                  b.vx *= 0.84;
-                  b.vAngle -= (dx / size) * 0.32;
+                  const bAtCeiling = b.enteredJar && b.y <= minY + 0.5;
+                  if (aAtFloor) {
+                    b.y -= overlapY;
+                  } else if (bAtCeiling) {
+                    a.y += overlapY;
+                  } else {
+                    b.y -= overlapY * 0.85;
+                    a.y += overlapY * 0.15;
+                  }
+
+                  if (pass === 0) {
+                    const relVy = b.vy - a.vy;
+                    if (relVy > 1.4) {
+                      b.vAngle -= (dx / size) * Math.min(2.2, relVy * 0.22);
+                      b.vy = -b.vy * 0.14;
+                    } else if (b.vy > 0) {
+                      b.vy = 0;
+                      const normAngle = normalizeAngleDeg(b.angle);
+                      b.vAngle = b.vAngle * 0.72 - normAngle * 0.012;
+                    }
+                    b.vx *= 0.84;
+                  }
                 }
               } else {
-                const sign = dx >= 0 ? 1 : -1;
-                const push = overlapX * 0.5;
-                a.x -= sign * push;
-                b.x += sign * push;
+                // Horizontal separation with symmetric left/right wall awareness
+                const sign = dx >= 0 ? 1 : -1; // +1 means a is left of b
+                const leftBody = sign > 0 ? a : b;
+                const rightBody = sign > 0 ? b : a;
+                const leftPinned = leftBody.x <= minX + 0.5;
+                const rightPinned = rightBody.x >= maxX - 0.5;
 
-                const avgVx = (a.vx + b.vx) * 0.5;
-                a.vx = avgVx - sign * 0.25;
-                b.vx = avgVx + sign * 0.25;
+                if (leftPinned && !rightPinned) {
+                  rightBody.x += overlapX;
+                } else if (rightPinned && !leftPinned) {
+                  leftBody.x -= overlapX;
+                } else {
+                  const push = overlapX * 0.5;
+                  leftBody.x -= push;
+                  rightBody.x += push;
+                }
+
+                if (pass === 0) {
+                  const relVx = Math.abs(a.vx - b.vx);
+                  const avgVx = (a.vx + b.vx) * 0.45;
+                  if (relVx > 0.8) {
+                    a.vx = avgVx - sign * 0.2;
+                    b.vx = avgVx + sign * 0.2;
+                  } else {
+                    a.vx = avgVx;
+                    b.vx = avgVx;
+                  }
+                }
               }
               clampBody(a);
               clampBody(b);
@@ -439,29 +520,39 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
         }
       }
 
-      // 3. Measure total kinetic energy for auto-sleep
-      let energy = 0;
-      for (let i = 0; i < bodies.length; i++) {
-        const b = bodies[i];
-        energy +=
-          Math.abs(b.vx) + Math.abs(b.vy) + Math.abs(b.vAngle) * 0.35;
-      }
-
+      // 3. Paint transforms & measure real post-solver displacement for reliable auto-sleep
       paintBodies(bodies);
 
-      if (energy < 0.35) {
+      let totalMotion = 0;
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
+        const moved = Math.hypot(b.x - b.prevX, b.y - b.prevY);
+        const spun = Math.abs(b.angle - b.prevAngle) * 0.15;
+        totalMotion += moved + spun;
+      }
+
+      const avgMotion = bodies.length > 0 ? totalMotion / bodies.length : 0;
+      if (avgMotion < 0.075) {
         calmFrames += 1;
       } else {
         calmFrames = 0;
       }
 
-      if (calmFrames >= 45) {
+      if (calmFrames >= 40) {
         running = false;
         rafRef.current = null;
         return;
       }
 
       rafRef.current = requestAnimationFrame(step);
+    };
+
+    const stopLoop = () => {
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      running = false;
     };
 
     const startLoop = () => {
@@ -477,19 +568,30 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
     wakeRef.current = startLoop;
     startLoop();
 
+    // Dynamic OS prefers-reduced-motion listener
+    const handleReducedMotionChange = (e) => {
+      prefersReducedMotion = e.matches;
+      setReducedMotion(prefersReducedMotion);
+      if (prefersReducedMotion) {
+        stopLoop();
+      }
+    };
+    motionQuery.addEventListener("change", handleReducedMotionChange);
+
     // Device tilt (gyroscope) & physical shake (accelerometer) support
     let sensorsAttached = false;
+    let permissionRequested = false;
     let lastAcc = null;
+    let lastMotionTime = 0;
     let lastShakeAt = 0;
 
     const handleOrientation = (e) => {
       if (prefersReducedMotion) return;
       if (e.gamma == null && e.beta == null) return;
 
-      const rawGamma = e.gamma ?? 0; // -90..90 (left/right tilt in portrait)
-      const rawBeta = e.beta ?? 75; // -180..180 (front/back tilt in portrait)
+      const rawGamma = e.gamma ?? 0;
+      const rawBeta = e.beta ?? 75;
 
-      // Account for screen rotation (portrait vs landscape)
       const screenAngle =
         (typeof window.screen !== "undefined" &&
           window.screen.orientation &&
@@ -510,23 +612,30 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
         tiltY = -rawBeta;
       }
 
-      // Small deadzone (~2.5deg) so resting flat doesn't prevent auto-sleep
       const effectiveTiltX = Math.abs(tiltX) < 2.5 ? 0 : tiltX;
-      const radX = (Math.max(-70, Math.min(70, effectiveTiltX)) * Math.PI) / 180;
+      const radX =
+        (Math.max(-70, Math.min(70, effectiveTiltX)) * Math.PI) / 180;
       const nextGx = Math.sin(radX) * 0.86;
 
-      // Map front/back tilt smoothly while keeping downward weight upright
+      // Continuous smooth vertical gravity ramp across [-45deg, +90deg] (zero jump at 0deg on flat desk)
       const clampedY = Math.max(-45, Math.min(90, tiltY));
-      const nextGy =
-        clampedY >= 0
-          ? Math.max(0.28, Math.sin((Math.max(20, clampedY) * Math.PI) / 180) * 0.84)
-          : (clampedY / 45) * 0.52;
+      let nextGy;
+      if (clampedY >= 20) {
+        nextGy = Math.sin((clampedY * Math.PI) / 180) * 0.84;
+      } else if (clampedY >= -18) {
+        // Linear smooth bridge from +0.287 at +20deg through +0.16 at 0deg down to 0 at -18deg
+        const t = (clampedY + 18) / 38;
+        nextGy = t * (Math.sin((20 * Math.PI) / 180) * 0.84);
+      } else {
+        // Smooth negative ramp from 0 at -18deg to -0.52 at -45deg
+        nextGy = ((clampedY + 18) / 27) * 0.52;
+      }
 
+      // Only wake the physics loop when device orientation actually changes beyond deadband
       const prev = gravityRef.current;
       const delta = Math.abs(nextGx - prev.x) + Math.abs(nextGy - prev.y);
-      gravityRef.current = { x: nextGx, y: nextGy };
-
-      if (delta > 0.025 || Math.abs(nextGx) > 0.07 || nextGy < 0.15) {
+      if (delta > 0.032) {
+        gravityRef.current = { x: nextGx, y: nextGy };
         startLoop();
       }
     };
@@ -536,25 +645,31 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
       const acc = e.accelerationIncludingGravity || e.acceleration;
       if (!acc || acc.x == null || acc.y == null || acc.z == null) return;
 
+      const now = performance.now();
       if (!lastAcc) {
         lastAcc = { x: acc.x, y: acc.y, z: acc.z };
+        lastMotionTime = now;
         return;
       }
 
-      const dx = acc.x - lastAcc.x;
-      const dy = acc.y - lastAcc.y;
-      const dz = acc.z - lastAcc.z;
+      const dtMs = Math.max(8, Math.min(100, now - lastMotionTime));
+      lastMotionTime = now;
+
+      // Normalize jerk to a 16.67ms reference interval so 50Hz and 100Hz sensors feel identical
+      const rateScale = 16.6667 / dtMs;
+      const dx = (acc.x - lastAcc.x) * rateScale;
+      const dy = (acc.y - lastAcc.y) * rateScale;
+      const dz = (acc.z - lastAcc.z) * rateScale;
       lastAcc = { x: acc.x, y: acc.y, z: acc.z };
 
       const jerk = Math.hypot(dx, dy, dz);
-      const now = performance.now();
-      if (jerk > 11.5 && now - lastShakeAt > 180) {
+      if (jerk > 12 && now - lastShakeAt > 200) {
         lastShakeAt = now;
-        const strength = Math.min(2.2, jerk / 11.5);
+        const strength = Math.min(2.2, jerk / 12);
         const bodies = bodiesRef.current;
         for (let i = 0; i < bodies.length; i++) {
           const b = bodies[i];
-          b.vx += (-dx * 0.42 + (Math.random() - 0.5) * 5) * strength;
+          b.vx += (-dx * 0.4 + (Math.random() - 0.5) * 5) * strength;
           b.vy += (-Math.abs(dy) * 0.35 - 3.5 - Math.random() * 4.5) * strength;
           b.vAngle += (Math.random() - 0.5) * 9 * strength;
         }
@@ -573,44 +688,45 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
       });
     };
 
-    // Android & non-gated browsers attach immediately; iOS 13+ attaches on first tap
-    const needsIosPermission =
-      (typeof DeviceOrientationEvent !== "undefined" &&
-        typeof DeviceOrientationEvent.requestPermission === "function") ||
-      (typeof DeviceMotionEvent !== "undefined" &&
-        typeof DeviceMotionEvent.requestPermission === "function");
+    const hasIosOrientationPerm =
+      typeof DeviceOrientationEvent !== "undefined" &&
+      typeof DeviceOrientationEvent.requestPermission === "function";
+    const hasIosMotionPerm =
+      typeof DeviceMotionEvent !== "undefined" &&
+      typeof DeviceMotionEvent.requestPermission === "function";
+    const needsIosPermission = hasIosOrientationPerm || hasIosMotionPerm;
 
     if (!needsIosPermission) {
       attachSensorListeners();
     }
 
+    // Request both iOS permissions concurrently in the same user-gesture tick
     enableSensorsRef.current = async () => {
-      if (sensorsAttached || prefersReducedMotion) return;
+      if (sensorsAttached || permissionRequested || prefersReducedMotion) {
+        return;
+      }
+      permissionRequested = true;
       try {
-        let granted = true;
-        if (
-          typeof DeviceOrientationEvent !== "undefined" &&
-          typeof DeviceOrientationEvent.requestPermission === "function"
-        ) {
-          const res = await DeviceOrientationEvent.requestPermission();
-          granted = res === "granted";
+        const requests = [];
+        if (hasIosOrientationPerm) {
+          requests.push(DeviceOrientationEvent.requestPermission());
         }
-        if (
-          typeof DeviceMotionEvent !== "undefined" &&
-          typeof DeviceMotionEvent.requestPermission === "function"
-        ) {
-          const res = await DeviceMotionEvent.requestPermission();
-          granted = granted || res === "granted";
+        if (hasIosMotionPerm) {
+          requests.push(DeviceMotionEvent.requestPermission());
         }
-        if (granted) {
+        const results = await Promise.allSettled(requests);
+        const anyGranted = results.some(
+          (r) => r.status === "fulfilled" && r.value === "granted"
+        );
+        if (anyGranted) {
           attachSensorListeners();
         }
       } catch {
-        // Ignore if dismissed or unsupported over plain HTTP
+        // Ignore if unsupported over plain HTTP
       }
     };
 
-    // Use ResizeObserver so responsive changes on any device re-clamp cleanly
+    // ResizeObserver shifts vertical floor delta and updates CSS --cube-size once per resize
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
@@ -620,14 +736,21 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
 
       const prevMetrics = metrics;
       metrics = getLayoutMetrics(nextW, nextH);
+      if (metrics.size !== prevMetrics.size) {
+        jar.style.setProperty("--cube-size", `${metrics.size}px`);
+      }
 
-      // Proportionally rescale horizontal positions so cubes stay evenly spread on resize
       const prevSpan = Math.max(1, prevMetrics.maxX - prevMetrics.minX);
       const nextSpan = Math.max(1, metrics.maxX - metrics.minX);
+      const deltaFloorY = metrics.floorY - prevMetrics.floorY;
+
       for (let i = 0; i < bodiesRef.current.length; i++) {
         const b = bodiesRef.current[i];
         const ratioX = (b.x - prevMetrics.minX) / prevSpan;
         b.x = metrics.minX + Math.min(1, Math.max(0, ratioX)) * nextSpan;
+        if (b.enteredJar) {
+          b.y += deltaFloorY;
+        }
         clampBody(b);
       }
 
@@ -642,19 +765,19 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
 
     return () => {
       observer.disconnect();
+      motionQuery.removeEventListener("change", handleReducedMotionChange);
       if (sensorsAttached) {
         window.removeEventListener("deviceorientation", handleOrientation);
         window.removeEventListener("devicemotion", handleMotion);
       }
       enableSensorsRef.current = null;
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      running = false;
+      stopLoop();
     };
   }, [logos]);
 
   return (
-    <main className="fixed inset-0 w-full h-[100dvh] overflow-hidden bg-[#FFFFFF]">
-      {/* Full-Viewport Responsive Glass Jar Vessel (mobile, tablet, laptop, desktop) */}
+    <main className="fixed inset-0 h-[100dvh] w-full overflow-hidden bg-[#FFFFFF]">
+      {/* Full-Viewport Responsive Glass Jar Vessel */}
       <div
         ref={jarRef}
         onClick={requestSensorsOnTap}
@@ -666,15 +789,25 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
           className="glass-jar-noise pointer-events-none absolute inset-0 z-10"
         />
 
-        {/* Top-left UniBuilds. wordmark in self-hosted Satoshi */}
+        {/* Top-left UniBuilds. wordmark promoted to h1 */}
         <header className="pointer-events-none select-none absolute top-5 left-5 sm:top-7 sm:left-8 z-30">
-          <span className="font-[family-name:var(--font-satoshi)] text-[18px] sm:text-[20px] font-bold tracking-[-0.025em] text-[#0B0C0E]">
+          <h1 className="font-[family-name:var(--font-satoshi)] text-[18px] sm:text-[20px] font-bold tracking-[-0.025em] text-[#0B0C0E]">
             UniBuilds.
-          </span>
+          </h1>
         </header>
 
-        {/* Falling & Settling Solid Ice Cubes */}
-        <div className="absolute inset-0 z-20" aria-label="Campus product logos">
+        {/* Screen-reader summary of featured campus builds (so physics tiles don't trap Tab order) */}
+        <p className="sr-only">
+          Featured student-built campus products:{" "}
+          {logos.map((item) => item.name).join(", ")}.
+        </p>
+
+        {/* Falling & Settling Solid Ice Cubes (pointer/touch interactive, excluded from Tab trap) */}
+        <div
+          role="region"
+          aria-label="Campus product logos"
+          className="absolute inset-0 z-20"
+        >
           {logos.map((item, idx) => (
             <button
               key={item.id}
@@ -682,31 +815,39 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
                 cubeElsRef.current[idx] = el;
               }}
               type="button"
-              onClick={() => nudgeCube(idx)}
+              tabIndex={-1}
+              onClick={
+                reducedMotion ? undefined : (e) => nudgeCube(e, idx)
+              }
               title={`${item.name} (${item.campus})`}
-              aria-label={`${item.name} — tap to nudge`}
-              className="ice-cube-glass will-change-transform absolute top-0 left-0 flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+              aria-label={
+                reducedMotion
+                  ? `${item.name} (${item.campus})`
+                  : `${item.name} — tap to nudge`
+              }
+              className={`ice-cube-glass will-change-transform absolute top-0 left-0 flex items-center justify-center focus:outline-none ${
+                reducedMotion ? "cursor-default" : "cursor-pointer"
+              }`}
               style={{
-                width: 54,
-                height: 54,
                 transform: "translate3d(-200px, -200px, 0)",
               }}
             >
               {item.image ? (
                 <span
-                  className="ice-cube-logo-well flex h-[66%] w-[66%] items-center justify-center overflow-hidden rounded-[10px] p-1"
+                  className="ice-cube-logo-well flex h-[66%] w-[66%] items-center justify-center overflow-hidden rounded-[26%] p-1"
                   style={{ backgroundColor: item.bg || "#FFFFFF" }}
                 >
                   <img
                     src={item.image}
-                    alt={item.name}
+                    alt=""
+                    decoding="async"
                     draggable={false}
                     className="h-full w-full object-contain"
                   />
                 </span>
               ) : (
                 <span
-                  className="ice-cube-logo-well flex h-[62%] w-[62%] items-center justify-center rounded-[10px]"
+                  className="ice-cube-logo-well flex h-[62%] w-[62%] items-center justify-center rounded-[26%]"
                   style={{ backgroundColor: item.bg }}
                 >
                   <FallbackSymbol symbol={item.symbol} color={item.fg} />
@@ -716,15 +857,18 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
           ))}
         </div>
 
-        {/* Frosted White Overlay CTA (Continue with Google) */}
-        <div className="pointer-events-none fixed inset-x-0 bottom-6 sm:bottom-8 z-30 flex justify-center px-5">
+        {/* Frosted White Overlay CTA (Continue with Google) — first and clean keyboard Tab stop */}
+        <div
+          className="pointer-events-none fixed inset-x-0 bottom-6 sm:bottom-8 z-30 flex justify-center px-5"
+          style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+        >
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               handleContinue();
             }}
-            className="frosted-google-cta pointer-events-auto flex h-[54px] sm:h-[56px] w-full max-w-[340px] sm:max-w-[380px] items-center justify-center gap-3 px-6 text-[15px] sm:text-[16px] font-semibold tracking-[-0.01em] text-[#0B0C0E] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+            className="frosted-google-cta pointer-events-auto flex h-[54px] sm:h-[56px] w-full max-w-[340px] sm:max-w-[380px] items-center justify-center gap-3 px-6 text-[15px] sm:text-[16px] font-semibold tracking-[-0.01em] text-[#0B0C0E] cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
           >
             <GoogleMark />
             <span>Continue with Google</span>
