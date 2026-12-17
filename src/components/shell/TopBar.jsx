@@ -11,7 +11,6 @@ import {
   Plus,
 } from "@phosphor-icons/react";
 import SegmentedNav from "@/components/shell/SegmentedNav";
-import Avatar from "@/components/ui/Avatar";
 
 const DESKTOP_NAV = [
   { key: "discover", href: "/discover", label: "Discover", icon: Compass, iconOnly: true },
@@ -31,8 +30,9 @@ export default function TopBar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const activeKey =
-    pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
+  const activeKey = pathname?.startsWith("/profile")
+    ? "profile"
+    : pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
       ? "campuses"
       : "discover";
 
@@ -61,27 +61,18 @@ export default function TopBar() {
           />
         </div>
 
-        {/* Right: Icon-Only Submit CTA (desktop) + Avatar */}
-        <div className="flex items-center gap-2.5">
+        {/* Right: Icon-Only Submit CTA (desktop) */}
+        <div className="hidden md:flex items-center">
           <Link
             href="/discover#submit"
             aria-label="Submit product"
             title="Submit product"
-            className="group relative hidden md:inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B0C0E] text-white transition-colors duration-150 hover:bg-[#1E2026] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+            className="group relative inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B0C0E] text-white transition-colors duration-150 hover:bg-[#1E2026] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
           >
             <Plus size={18} weight="bold" />
             <span className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#0B0C0E] px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
               Submit
             </span>
-          </Link>
-
-          <Link
-            href="/discover#builders"
-            aria-label="Account profile"
-            title="Profile"
-            className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
-          >
-            <Avatar initials="SA" bg="#181A1F" size="sm" />
           </Link>
         </div>
       </div>
