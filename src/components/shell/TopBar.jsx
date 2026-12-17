@@ -11,7 +11,7 @@ import {
   Plus,
 } from "@phosphor-icons/react";
 import SegmentedNav from "@/components/shell/SegmentedNav";
-import Avatar from "@/components/ui/Avatar";
+import IllustratedAvatar from "@/components/ui/IllustratedAvatar";
 
 const DESKTOP_NAV = [
   { key: "discover", href: "/discover", label: "Discover", icon: Compass, iconOnly: true },
@@ -31,8 +31,9 @@ export default function TopBar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const activeKey =
-    pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
+  const activeKey = pathname?.startsWith("/profile")
+    ? "profile"
+    : pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
       ? "campuses"
       : "discover";
 
@@ -61,7 +62,7 @@ export default function TopBar() {
           />
         </div>
 
-        {/* Right: Icon-Only Submit CTA (desktop) + Avatar */}
+        {/* Right: Icon-Only Submit CTA (desktop) + Avatar link to /profile */}
         <div className="flex items-center gap-2.5">
           <Link
             href="/discover#submit"
@@ -76,12 +77,12 @@ export default function TopBar() {
           </Link>
 
           <Link
-            href="/discover#builders"
-            aria-label="Account profile"
-            title="Profile"
+            href="/profile"
+            aria-label="My Profile"
+            title="My Profile"
             className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
           >
-            <Avatar initials="SA" bg="#181A1F" size="sm" />
+            <IllustratedAvatar presetId="futa-hoodie" size="sm" />
           </Link>
         </div>
       </div>

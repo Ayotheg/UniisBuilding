@@ -7,7 +7,6 @@ import {
   Buildings,
   PlusSquare,
   Trophy,
-  UserCircle,
 } from "@phosphor-icons/react";
 
 const DOCK_ITEMS = [
@@ -26,19 +25,14 @@ const DOCK_ITEMS = [
     label: "Leaderboard",
     Icon: Trophy,
   },
-  {
-    key: "profile",
-    href: "/discover#builders",
-    label: "Profile",
-    Icon: UserCircle,
-  },
 ];
 
 export default function MobileDock() {
   const pathname = usePathname();
 
-  const activeKey =
-    pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
+  const activeKey = pathname?.startsWith("/profile")
+    ? null
+    : pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
       ? "campuses"
       : "discover";
 
@@ -49,7 +43,7 @@ export default function MobileDock() {
     >
       <nav
         aria-label="Mobile navigation"
-        className="floating-dock-shadow pointer-events-auto flex h-[60px] items-center gap-1.5 rounded-full bg-[#1C1E22] px-2"
+        className="floating-dock-shadow pointer-events-auto flex h-[60px] items-center gap-2 rounded-full bg-[#1C1E22] px-2.5"
       >
         {DOCK_ITEMS.map(({ key, href, label, Icon, emphasized }) => {
           const isActive = key === activeKey;
@@ -61,7 +55,7 @@ export default function MobileDock() {
               aria-current={isActive ? "page" : undefined}
               className={`flex items-center justify-center transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
                 isActive
-                  ? "h-[46px] w-[50px] rounded-[16px] bg-white text-[#0B0C0E]"
+                  ? "h-[46px] w-[52px] rounded-[16px] bg-white text-[#0B0C0E]"
                   : emphasized
                     ? "h-[46px] w-[46px] rounded-[16px] text-white/90 hover:text-white"
                     : "h-[46px] w-[46px] rounded-[16px] text-[#9CA3AF] hover:text-white"
