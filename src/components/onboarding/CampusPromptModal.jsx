@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Check, X, Buildings } from "@phosphor-icons/react";
 import { CAMPUSES } from "@/data/campuses";
 import {
@@ -10,10 +11,8 @@ import {
   dismissCampusPromptForSession,
 } from "@/lib/userProfileStore";
 
-const ENGAGEMENT_DELAY_MS = 18000; // ~18 seconds of browsing
-const MIN_SCROLL_PX = 220; // plus scrolling down into Discover
-
 export default function CampusPromptModal() {
+  const pathname = usePathname();
   const { profile, hydrated } = useUserProfile();
   const [open, setOpen] = useState(false);
   const [showCustomInput, setShowCustomInput] = useState(false);
@@ -26,36 +25,59 @@ export default function CampusPromptModal() {
     if (profile.campusSlug || profile.customCampusRequest) return;
     if (isCampusPromptDismissedThisSession()) return;
 
-    let timeElapsed = false;
-    let hasScrolledEnough = window.scrollY >= MIN_SCROLL_PX;
     let triggered = false;
-
-    const maybeTrigger = () => {
+    const triggerOnce = () => {
       if (triggered) return;
-      if (timeElapsed && hasScrolledEnough) {
-        triggered = true;
-        setOpen(true);
-      }
+      triggered = true;
+      setOpen(true);
     };
 
-    const timer = setTimeout(() => {
-      timeElapsed = true;
-      maybeTrigger();
-    }, ENGAGEMENT_DELAY_MS);
+    // Trigger immediately once the user scrolls past #leaderboard (when #submit enters viewport)
+    const afterLeaderboardEl = document.getElementById("submit");
+    const leaderboardEl = document.getElementById("leaderboard");
+
+    let observer = null;
+    let inViewAfterLeaderboard = false;
+
+    if (afterLeaderboardEl && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          inViewAfterLeaderboard = entry.isIntersecting;
+          if (entry.isIntersecting && window.scrollY > 60) {
+            triggerOnce();
+          }
+        },
+        { threshold: 0.15 }
+      );
+      observer.observe(afterLeaderboardEl);
+    }
 
     const onScroll = () => {
-      if (window.scrollY >= MIN_SCROLL_PX) {
-        hasScrolledEnough = true;
-        maybeTrigger();
+      if (triggered) return;
+      if (afterLeaderboardEl) {
+        if (inViewAfterLeaderboard && window.scrollY > 60) {
+          triggerOnce();
+          return;
+        }
+        if (leaderboardEl) {
+          const rect = leaderboardEl.getBoundingClientRect();
+          if (rect.bottom <= window.innerHeight * 0.8 && window.scrollY > 60) {
+            triggerOnce();
+          }
+        }
+      } else if (window.scrollY >= 340) {
+        triggerOnce();
       }
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      clearTimeout(timer);
+      if (observer) observer.disconnect();
       window.removeEventListener("scroll", onScroll);
     };
-  }, [hydrated, profile.campusSlug, profile.customCampusRequest]);
+  }, [hydrated, pathname, profile.campusSlug, profile.customCampusRequest]);
 
   // Close on Escape key
   useEffect(() => {

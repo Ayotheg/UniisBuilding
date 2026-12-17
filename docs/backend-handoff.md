@@ -256,7 +256,7 @@ Enable RLS on all tables (`alter table public.<name> enable row level security;`
 The frontend flow is **already built and wired**:
 1. User lands on `/discover` and browses freely.
 2. `src/components/onboarding/CampusPromptModal.jsx` checks `profile.campusSlug === null && profile.customCampusRequest === null`.
-3. Once the user **scrolls past `220px` AND spends `18 seconds`** on the site, the minimal *"Which university are you from?"* modal appears.
+3. Once the user **scrolls past the Campus Leaderboard** (as soon as the *Top shipped* section enters the viewport), the minimal *"Which university are you from?"* modal appears immediately.
 4. When they tap a listed campus (e.g. `FUTA`) or submit an unlisted university (`"My school isn't listed"`):
    - It calls `saveUserCampus(campusSlug, customCampusName)` in `src/lib/userProfileStore.js`.
    - **Your backend task in `src/lib/userProfileStore.js`:**
