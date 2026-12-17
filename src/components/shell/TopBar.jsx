@@ -1,0 +1,90 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Compass,
+  Buildings,
+  UsersThree,
+  Trophy,
+  Plus,
+} from "@phosphor-icons/react";
+import SegmentedNav from "@/components/shell/SegmentedNav";
+import Avatar from "@/components/ui/Avatar";
+
+const DESKTOP_NAV = [
+  { key: "discover", href: "/discover", label: "Discover", icon: Compass, iconOnly: true },
+  { key: "campuses", href: "/campuses", label: "Campuses", icon: Buildings, iconOnly: true },
+  { key: "builders", href: "/discover#builders", label: "Builders", icon: UsersThree, iconOnly: true },
+  { key: "leaderboard", href: "/discover#leaderboard", label: "Leaderboard", icon: Trophy, iconOnly: true },
+];
+
+export default function TopBar() {
+  const pathname = usePathname();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 6);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const activeKey =
+    pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
+      ? "campuses"
+      : "discover";
+
+  return (
+    <header
+      data-scrolled={scrolled ? "true" : "false"}
+      className={`sticky top-0 z-40 h-14 md:h-16 w-full bg-white/80 backdrop-blur-xl transition-colors duration-150 ${
+        scrolled ? "border-b border-[#E8E8EC]" : "border-b border-transparent"
+      }`}
+    >
+      <div className="mx-auto flex h-full max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        {/* Left: Wordmark */}
+        <Link
+          href="/discover"
+          className="font-title text-[18px] md:text-[20px] font-bold tracking-[-0.025em] text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg"
+        >
+          UniBuilds.
+        </Link>
+
+        {/* Center: Desktop Icon-Only Segmented Pill Nav */}
+        <div className="hidden md:flex">
+          <SegmentedNav
+            items={DESKTOP_NAV}
+            activeKey={activeKey}
+            ariaLabel="Primary navigation"
+          />
+        </div>
+
+        {/* Right: Icon-Only Submit CTA (desktop) + Avatar */}
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/discover#submit"
+            aria-label="Submit product"
+            title="Submit product"
+            className="group relative hidden md:inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B0C0E] text-white transition-colors duration-150 hover:bg-[#1E2026] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+          >
+            <Plus size={18} weight="bold" />
+            <span className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#0B0C0E] px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+              Submit
+            </span>
+          </Link>
+
+          <Link
+            href="/discover#builders"
+            aria-label="Account profile"
+            title="Profile"
+            className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+          >
+            <Avatar initials="SA" bg="#181A1F" size="sm" />
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}

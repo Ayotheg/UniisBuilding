@@ -11,17 +11,17 @@ import "./globals.css";
 const satoshi = localFont({
   src: [
     {
-      path: "./fonts/Satoshi-Regular.woff2",
+      path: "../fonts/Satoshi-Regular.woff2",
       weight: "400",
       style: "normal",
     },
     {
-      path: "./fonts/Satoshi-Medium.woff2",
+      path: "../fonts/Satoshi-Medium.woff2",
       weight: "500",
       style: "normal",
     },
     {
-      path: "./fonts/Satoshi-Bold.woff2",
+      path: "../fonts/Satoshi-Bold.woff2",
       weight: "700",
       style: "normal",
     },
@@ -37,21 +37,21 @@ const figtree = Figtree({
 });
 
 const bricolage = Bricolage_Grotesque({
-  variable: "--font-bricolage",
+  variable: "--font-glyph",
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  axes: ["wdth", "opsz"],
 });
 
 const syne = Syne({
-  variable: "--font-syne",
+  variable: "--font-glyph-alt",
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["800"],
 });
 
 const manrope = Manrope({
   variable: "--font-numbers",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["600", "700"],
 });
 
 const dmMono = DM_Mono({
@@ -61,7 +61,10 @@ const dmMono = DM_Mono({
 });
 
 export const metadata = {
-  title: "Uni is building — Discover student-built products across campuses",
+  title: {
+    default: "UniBuilds — Discover student-built products across campuses",
+    template: "%s · UniBuilds",
+  },
   description:
     "Discover software, tools, and startups built by university students—starting from FUTA and expanding across campuses.",
 };
@@ -72,7 +75,7 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${satoshi.variable} ${figtree.variable} ${bricolage.variable} ${syne.variable} ${manrope.variable} ${dmMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#FFFFFF] text-[#0B0C0E] font-sans selection:bg-[#0B0C0E] selection:text-white">
+      <body className="min-h-full bg-[#F7F7F8] text-[#0B0C0E] font-sans selection:bg-[#0B0C0E] selection:text-white">
         {children}
       </body>
     </html>
