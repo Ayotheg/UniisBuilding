@@ -197,10 +197,11 @@ function getLayoutMetrics(viewportWidth, viewportHeight) {
   // Keep cubes safely inside visible screen bounds even when tilted up to ~20deg
   const rotMargin = Math.ceil(size * 0.14);
   const minX = sidePad + rotMargin;
+  const minY = sidePad + rotMargin;
   const maxX = Math.max(minX, viewportWidth - sidePad - rotMargin - size);
   const floorY = Math.max(size, viewportHeight - floorPad - rotMargin - size);
 
-  return { size, minX, maxX, floorY };
+  return { size, minX, maxX, minY, floorY };
 }
 
 export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoogle }) {
@@ -210,6 +211,8 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
   const bodiesRef = useRef([]);
   const rafRef = useRef(null);
   const wakeRef = useRef(null);
+  const gravityRef = useRef({ x: 0, y: 0.84 });
+  const enableSensorsRef = useRef(null);
 
   const handleContinue = useCallback(() => {
     if (typeof onContinueWithGoogle === "function") {
@@ -219,7 +222,16 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
     router.push("/discover");
   }, [onContinueWithGoogle, router]);
 
+  const requestSensorsOnTap = useCallback(() => {
+    if (typeof enableSensorsRef.current === "function") {
+      enableSensorsRef.current();
+    }
+  }, []);
+
   const nudgeCube = useCallback((index) => {
+    if (typeof enableSensorsRef.current === "function") {
+      enableSensorsRef.current();
+    }
     const body = bodiesRef.current[index];
     if (!body) return;
     body.vy = -9.5 - Math.random() * 4;
@@ -243,6 +255,7 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
     const clampBody = (b) => {
       if (b.x < metrics.minX) b.x = metrics.minX;
       if (b.x > metrics.maxX) b.x = metrics.maxX;
+      if (b.enteredJar && b.y < metrics.minY) b.y = metrics.minY;
       if (b.y > metrics.floorY) b.y = metrics.floorY;
     };
 
@@ -278,6 +291,7 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
             vy: 0,
             angle: (Math.random() - 0.5) * 14,
             vAngle: 0,
+            enteredJar: true,
           };
         }
 
@@ -290,6 +304,7 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
           vy: 1.6 + Math.random() * 2.2,
           angle: (Math.random() - 0.5) * 28,
           vAngle: (Math.random() - 0.5) * 2.2,
+          enteredJar: false,
         };
       });
     };
@@ -320,18 +335,25 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
       const dt = Math.min(rawDt, 2.0);
 
       const bodies = bodiesRef.current;
-      const { size, minX, maxX, floorY } = metrics;
+      const { size, minX, maxX, minY, floorY } = metrics;
+      const gx = gravityRef.current.x;
+      const gy = gravityRef.current.y;
 
-      // 1. Integrate gravity, air drag, and glass wall/floor collisions
+      // 1. Integrate tilt-aware gravity, air drag, and glass wall/floor/ceiling collisions
       for (let i = 0; i < bodies.length; i++) {
         const b = bodies[i];
-        b.vy += 0.84 * dt;
+        b.vx += gx * dt;
+        b.vy += gy * dt;
         b.vx *= Math.pow(0.965, dt);
         b.vAngle *= Math.pow(0.925, dt);
 
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         b.angle += b.vAngle * dt;
+
+        if (!b.enteredJar && b.y >= minY) {
+          b.enteredJar = true;
+        }
 
         // Left wall
         if (b.x < minX) {
@@ -345,6 +367,16 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
           b.vx = -Math.abs(b.vx) * 0.34;
           b.vAngle -= b.vy * 0.12;
         }
+        // Top ceiling (once inside jar, so upside-down tilt or shakes stay contained)
+        if (b.enteredJar && b.y < minY) {
+          b.y = minY;
+          if (b.vy < -1.0) {
+            b.vy = -b.vy * 0.24;
+          } else {
+            b.vy = 0;
+          }
+          b.vx *= 0.8;
+        }
         // Solid bottom floor (strictly inside viewport)
         if (b.y > floorY) {
           b.y = floorY;
@@ -353,8 +385,8 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
           } else {
             b.vy = 0;
           }
-          b.vx *= 0.72;
-          b.vAngle = b.vAngle * 0.72 - b.angle * 0.02;
+          b.vx *= 0.78;
+          b.vAngle = b.vAngle * 0.74 - b.angle * 0.018 + b.vx * 0.08;
         }
       }
 
@@ -445,6 +477,139 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
     wakeRef.current = startLoop;
     startLoop();
 
+    // Device tilt (gyroscope) & physical shake (accelerometer) support
+    let sensorsAttached = false;
+    let lastAcc = null;
+    let lastShakeAt = 0;
+
+    const handleOrientation = (e) => {
+      if (prefersReducedMotion) return;
+      if (e.gamma == null && e.beta == null) return;
+
+      const rawGamma = e.gamma ?? 0; // -90..90 (left/right tilt in portrait)
+      const rawBeta = e.beta ?? 75; // -180..180 (front/back tilt in portrait)
+
+      // Account for screen rotation (portrait vs landscape)
+      const screenAngle =
+        (typeof window.screen !== "undefined" &&
+          window.screen.orientation &&
+          window.screen.orientation.angle) ||
+        window.orientation ||
+        0;
+
+      let tiltX = rawGamma;
+      let tiltY = rawBeta;
+      if (screenAngle === 90) {
+        tiltX = rawBeta;
+        tiltY = -rawGamma;
+      } else if (screenAngle === -90 || screenAngle === 270) {
+        tiltX = -rawBeta;
+        tiltY = rawGamma;
+      } else if (screenAngle === 180) {
+        tiltX = -rawGamma;
+        tiltY = -rawBeta;
+      }
+
+      // Small deadzone (~2.5deg) so resting flat doesn't prevent auto-sleep
+      const effectiveTiltX = Math.abs(tiltX) < 2.5 ? 0 : tiltX;
+      const radX = (Math.max(-70, Math.min(70, effectiveTiltX)) * Math.PI) / 180;
+      const nextGx = Math.sin(radX) * 0.86;
+
+      // Map front/back tilt smoothly while keeping downward weight upright
+      const clampedY = Math.max(-45, Math.min(90, tiltY));
+      const nextGy =
+        clampedY >= 0
+          ? Math.max(0.28, Math.sin((Math.max(20, clampedY) * Math.PI) / 180) * 0.84)
+          : (clampedY / 45) * 0.52;
+
+      const prev = gravityRef.current;
+      const delta = Math.abs(nextGx - prev.x) + Math.abs(nextGy - prev.y);
+      gravityRef.current = { x: nextGx, y: nextGy };
+
+      if (delta > 0.025 || Math.abs(nextGx) > 0.07 || nextGy < 0.15) {
+        startLoop();
+      }
+    };
+
+    const handleMotion = (e) => {
+      if (prefersReducedMotion) return;
+      const acc = e.accelerationIncludingGravity || e.acceleration;
+      if (!acc || acc.x == null || acc.y == null || acc.z == null) return;
+
+      if (!lastAcc) {
+        lastAcc = { x: acc.x, y: acc.y, z: acc.z };
+        return;
+      }
+
+      const dx = acc.x - lastAcc.x;
+      const dy = acc.y - lastAcc.y;
+      const dz = acc.z - lastAcc.z;
+      lastAcc = { x: acc.x, y: acc.y, z: acc.z };
+
+      const jerk = Math.hypot(dx, dy, dz);
+      const now = performance.now();
+      if (jerk > 11.5 && now - lastShakeAt > 180) {
+        lastShakeAt = now;
+        const strength = Math.min(2.2, jerk / 11.5);
+        const bodies = bodiesRef.current;
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+          b.vx += (-dx * 0.42 + (Math.random() - 0.5) * 5) * strength;
+          b.vy += (-Math.abs(dy) * 0.35 - 3.5 - Math.random() * 4.5) * strength;
+          b.vAngle += (Math.random() - 0.5) * 9 * strength;
+        }
+        startLoop();
+      }
+    };
+
+    const attachSensorListeners = () => {
+      if (sensorsAttached || prefersReducedMotion) return;
+      sensorsAttached = true;
+      window.addEventListener("deviceorientation", handleOrientation, {
+        passive: true,
+      });
+      window.addEventListener("devicemotion", handleMotion, {
+        passive: true,
+      });
+    };
+
+    // Android & non-gated browsers attach immediately; iOS 13+ attaches on first tap
+    const needsIosPermission =
+      (typeof DeviceOrientationEvent !== "undefined" &&
+        typeof DeviceOrientationEvent.requestPermission === "function") ||
+      (typeof DeviceMotionEvent !== "undefined" &&
+        typeof DeviceMotionEvent.requestPermission === "function");
+
+    if (!needsIosPermission) {
+      attachSensorListeners();
+    }
+
+    enableSensorsRef.current = async () => {
+      if (sensorsAttached || prefersReducedMotion) return;
+      try {
+        let granted = true;
+        if (
+          typeof DeviceOrientationEvent !== "undefined" &&
+          typeof DeviceOrientationEvent.requestPermission === "function"
+        ) {
+          const res = await DeviceOrientationEvent.requestPermission();
+          granted = res === "granted";
+        }
+        if (
+          typeof DeviceMotionEvent !== "undefined" &&
+          typeof DeviceMotionEvent.requestPermission === "function"
+        ) {
+          const res = await DeviceMotionEvent.requestPermission();
+          granted = granted || res === "granted";
+        }
+        if (granted) {
+          attachSensorListeners();
+        }
+      } catch {
+        // Ignore if dismissed or unsupported over plain HTTP
+      }
+    };
+
     // Use ResizeObserver so responsive changes on any device re-clamp cleanly
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -477,6 +642,11 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
 
     return () => {
       observer.disconnect();
+      if (sensorsAttached) {
+        window.removeEventListener("deviceorientation", handleOrientation);
+        window.removeEventListener("devicemotion", handleMotion);
+      }
+      enableSensorsRef.current = null;
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       running = false;
     };
@@ -487,6 +657,7 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
       {/* Full-Viewport Responsive Glass Jar Vessel (mobile, tablet, laptop, desktop) */}
       <div
         ref={jarRef}
+        onClick={requestSensorsOnTap}
         className="glass-jar-vessel relative h-full w-full overflow-hidden"
       >
         {/* Subtle static frosted glass noise overlay */}
@@ -549,7 +720,10 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
         <div className="pointer-events-none fixed inset-x-0 bottom-6 sm:bottom-8 z-30 flex justify-center px-5">
           <button
             type="button"
-            onClick={handleContinue}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleContinue();
+            }}
             className="frosted-google-cta pointer-events-auto flex h-[54px] sm:h-[56px] w-full max-w-[340px] sm:max-w-[380px] items-center justify-center gap-3 px-6 text-[15px] sm:text-[16px] font-semibold tracking-[-0.01em] text-[#0B0C0E] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
           >
             <GoogleMark />
