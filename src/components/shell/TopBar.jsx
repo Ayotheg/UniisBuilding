@@ -12,6 +12,7 @@ import {
 } from "@phosphor-icons/react";
 import SegmentedNav from "@/components/shell/SegmentedNav";
 import IllustratedAvatar from "@/components/ui/IllustratedAvatar";
+import { useUserProfile } from "@/lib/userProfileStore";
 
 const DESKTOP_NAV = [
   { key: "discover", href: "/discover", label: "Discover", icon: Compass, iconOnly: true },
@@ -23,6 +24,7 @@ const DESKTOP_NAV = [
 export default function TopBar() {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
+  const { profile } = useUserProfile();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 6);
@@ -82,7 +84,7 @@ export default function TopBar() {
             title="My Profile"
             className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
           >
-            <IllustratedAvatar presetId="futa-hoodie" size="sm" />
+            <IllustratedAvatar presetId={profile.avatarId} size="sm" />
           </Link>
         </div>
       </div>
