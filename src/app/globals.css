@@ -7,6 +7,7 @@
   --surface-recessed: #efeff2;
   --surface-hover: #fafafc;
   --surface-dark: #111214;
+  --surface-dock: #1c1e22;
 
   --ink-primary: #0b0c0e;
   --ink-secondary: #3f4450;
@@ -23,19 +24,21 @@
 }
 
 @theme inline {
-  --color-background: var(--canvas-intro);
+  --color-background: var(--surface-app);
   --color-foreground: var(--ink-primary);
   --font-sans: var(--font-sans);
+  --font-title: var(--font-satoshi);
   --font-satoshi: var(--font-satoshi);
-  --font-display: var(--font-bricolage);
-  --font-syne: var(--font-syne);
+  --font-glyph: var(--font-glyph);
+  --font-glyph-alt: var(--font-glyph-alt);
+  --font-display: var(--font-glyph);
   --font-numbers: var(--font-numbers);
   --font-mono: var(--font-mono);
 }
 
 html,
 body {
-  background: var(--canvas-intro);
+  background: var(--surface-app);
   color: var(--ink-primary);
 }
 
@@ -43,8 +46,159 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes marquee-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes marquee-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes story-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
 @layer components {
-  /* Full-viewport crystal glass vessel */
+  /* ==========================================================================
+     Shared Surface & Utility Primitives
+     ========================================================================== */
+  .card-ring {
+    border: 1px solid #efeff2;
+    box-shadow: 0 1px 2px rgba(11, 12, 14, 0.03);
+  }
+
+  .floating-dock-shadow {
+    box-shadow:
+      0 16px 38px -10px rgba(11, 12, 14, 0.42),
+      0 4px 12px -2px rgba(11, 12, 14, 0.2);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* ==========================================================================
+     FitGlyph — Variable Rise & Proximity Weight Effects
+     ========================================================================== */
+  .fit-glyph-char {
+    display: inline-block;
+    font-family: var(--font-glyph), sans-serif;
+    font-variation-settings:
+      "wght" var(--w, 800),
+      "wdth" var(--wd, 100),
+      "opsz" 96;
+    transition: font-variation-settings 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .fit-glyph-char[data-intro="rising"] {
+    transition: font-variation-settings 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .fit-glyph-gradient {
+    background: linear-gradient(
+      180deg,
+      rgba(11, 12, 14, 0.18) 0%,
+      rgba(11, 12, 14, 0.08) 58%,
+      rgba(11, 12, 14, 0.03) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+
+  .fit-glyph-gradient-footer {
+    background: linear-gradient(
+      180deg,
+      rgba(11, 12, 14, 0.1) 0%,
+      rgba(11, 12, 14, 0.02) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+
+  .fit-glyph-halftone {
+    background-image: radial-gradient(
+      rgba(255, 255, 255, 0.55) 0.75px,
+      transparent 0.75px
+    );
+    background-size: 3px 3px;
+  }
+
+  /* ==========================================================================
+     Marquee Tracks (Opposite Directions, Pause on Hover, Reduced Motion Safe)
+     ========================================================================== */
+  .marquee-mask {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      black 5%,
+      black 95%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      black 5%,
+      black 95%,
+      transparent 100%
+    );
+  }
+
+  .marquee-track-left {
+    display: flex;
+    width: max-content;
+    animation: marquee-left 34s linear infinite;
+    will-change: transform;
+  }
+
+  .marquee-track-right {
+    display: flex;
+    width: max-content;
+    animation: marquee-right 38s linear infinite;
+    will-change: transform;
+  }
+
+  .marquee-group:hover .marquee-track-left,
+  .marquee-group:hover .marquee-track-right {
+    animation-play-state: paused;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee-track-left,
+    .marquee-track-right {
+      animation: none;
+    }
+    .fit-glyph-char {
+      transition: none;
+    }
+  }
+
+  /* ==========================================================================
+     Intro Ice-Cube Jar Styles (preserved inside @layer components)
+     ========================================================================== */
   .glass-jar-vessel {
     background: linear-gradient(
       180deg,
@@ -58,13 +212,11 @@ body {
       inset 0 -24px 36px -22px rgba(148, 178, 218, 0.36);
   }
 
-  /* Subtle static frosted glass noise overlay */
   .glass-jar-noise {
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
     background-size: 180px 180px;
   }
 
-  /* Realistic solid ice-cube glass tile (layered inside @layer components so Tailwind utilities like `absolute` always win) */
   .ice-cube-glass {
     border-radius: 15px;
     background: linear-gradient(
@@ -89,7 +241,6 @@ body {
     -webkit-user-select: none;
   }
 
-  /* Top glossy ice catchlight */
   .ice-cube-glass::before {
     content: "";
     position: absolute;
@@ -107,7 +258,6 @@ body {
     z-index: 3;
   }
 
-  /* Inner refractive bevel edge + fine frosted noise grain */
   .ice-cube-glass::after {
     content: "";
     position: absolute;
@@ -123,7 +273,6 @@ body {
     z-index: 2;
   }
 
-  /* Embedded logo well inside each ice cube */
   .ice-cube-logo-well {
     position: relative;
     z-index: 1;
@@ -132,7 +281,6 @@ body {
       0 2px 6px rgba(15, 23, 42, 0.14);
   }
 
-  /* Frosted White Overlay CTA (Continue with Google) */
   .frosted-google-cta {
     background: rgba(255, 255, 255, 0.92);
     backdrop-filter: blur(24px) saturate(160%);

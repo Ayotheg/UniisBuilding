@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { CUBE_LOGOS } from "@/data/cubeLogos";
 
 function FallbackSymbol({ symbol, color }) {
@@ -203,6 +204,7 @@ function getLayoutMetrics(viewportWidth, viewportHeight) {
 }
 
 export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoogle }) {
+  const router = useRouter();
   const jarRef = useRef(null);
   const cubeElsRef = useRef([]);
   const bodiesRef = useRef([]);
@@ -212,8 +214,10 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
   const handleContinue = useCallback(() => {
     if (typeof onContinueWithGoogle === "function") {
       onContinueWithGoogle();
+      return;
     }
-  }, [onContinueWithGoogle]);
+    router.push("/discover");
+  }, [onContinueWithGoogle, router]);
 
   const nudgeCube = useCallback((index) => {
     const body = bodiesRef.current[index];
