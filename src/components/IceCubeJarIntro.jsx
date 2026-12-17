@@ -491,6 +491,13 @@ export default function IceCubeJarIntro({ logos = CUBE_LOGOS, onContinueWithGoog
           className="glass-jar-noise pointer-events-none absolute inset-0 z-10"
         />
 
+        {/* Top-left UniBuilds. wordmark in self-hosted Satoshi */}
+        <header className="pointer-events-none select-none absolute top-5 left-5 sm:top-7 sm:left-8 z-30">
+          <span className="font-[family-name:var(--font-satoshi)] text-[18px] sm:text-[20px] font-bold tracking-[-0.025em] text-[#0B0C0E]">
+            UniBuilds.
+          </span>
+        </header>
+
         {/* Falling & Settling Solid Ice Cubes */}
         <div className="absolute inset-0 z-20" aria-label="Campus product logos">
           {logos.map((item, idx) => (

@@ -26,6 +26,7 @@
   --color-background: var(--canvas-intro);
   --color-foreground: var(--ink-primary);
   --font-sans: var(--font-sans);
+  --font-satoshi: var(--font-satoshi);
   --font-display: var(--font-bricolage);
   --font-syne: var(--font-syne);
   --font-numbers: var(--font-numbers);

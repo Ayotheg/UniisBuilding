@@ -5,7 +5,30 @@ import {
   Manrope,
   DM_Mono,
 } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
+
+const satoshi = localFont({
+  src: [
+    {
+      path: "./fonts/Satoshi-Regular.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./fonts/Satoshi-Medium.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "./fonts/Satoshi-Bold.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
+  variable: "--font-satoshi",
+  display: "swap",
+});
 
 const figtree = Figtree({
   variable: "--font-sans",
@@ -47,7 +70,7 @@ export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
-      className={`${figtree.variable} ${bricolage.variable} ${syne.variable} ${manrope.variable} ${dmMono.variable} h-full antialiased`}
+      className={`${satoshi.variable} ${figtree.variable} ${bricolage.variable} ${syne.variable} ${manrope.variable} ${dmMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#FFFFFF] text-[#0B0C0E] font-sans selection:bg-[#0B0C0E] selection:text-white">
         {children}
