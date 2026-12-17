@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -20,6 +20,7 @@ import IllustratedAvatar, {
   AVATAR_PRESETS,
 } from "@/components/ui/IllustratedAvatar";
 import { CAMPUSES } from "@/data/campuses";
+import { useUserProfile } from "@/lib/userProfileStore";
 
 function ToggleSwitch({ checked, onChange, label }) {
   return (
@@ -43,31 +44,53 @@ function ToggleSwitch({ checked, onChange, label }) {
 }
 
 export default function ProfileView() {
-  const [name, setName] = useState("Samuel Adeyemi");
-  const [handle, setHandle] = useState("sambuilds");
-  const [email] = useState("sambuilds@futa.edu.ng");
-  const [avatarId, setAvatarId] = useState("futa-hoodie");
-  const [campusSlug, setCampusSlug] = useState("futa");
+  const { profile, updateProfile } = useUserProfile();
 
-  const [publicProfile, setPublicProfile] = useState(true);
   const [notifPanelOpen, setNotifPanelOpen] = useState(false);
-  const [notifs, setNotifs] = useState({
-    upvotes: true,
-    approvals: true,
-    weeklyDigest: false,
-  });
-
   const [editSheetOpen, setEditSheetOpen] = useState(false);
   const [signedOutBanner, setSignedOutBanner] = useState(false);
 
-  const activeCampus =
-    CAMPUSES.find((c) => c.slug === campusSlug) || CAMPUSES[0];
+  // Local draft fields inside the Edit Profile modal
+  const [draftName, setDraftName] = useState(profile.name);
+  const [draftHandle, setDraftHandle] = useState(profile.handle);
+  const [draftAvatarId, setDraftAvatarId] = useState(profile.avatarId);
+  const [draftCampusSlug, setDraftCampusSlug] = useState(
+    profile.campusSlug || ""
+  );
 
-  const activeNotifCount = Object.values(notifs).filter(Boolean).length;
+  useEffect(() => {
+    setDraftName(profile.name);
+    setDraftHandle(profile.handle);
+    setDraftAvatarId(profile.avatarId);
+    setDraftCampusSlug(profile.campusSlug || "");
+  }, [profile.name, profile.handle, profile.avatarId, profile.campusSlug]);
+
+  const activeCampus = profile.campusSlug
+    ? CAMPUSES.find((c) => c.slug === profile.campusSlug) || null
+    : null;
+
+  const campusDisplayShort = activeCampus
+    ? activeCampus.short
+    : profile.customCampusRequest || "Not set";
+
+  const activeNotifCount = Object.values(profile.notifications || {}).filter(
+    Boolean
+  ).length;
+
+  const handleSaveEdit = async () => {
+    await updateProfile({
+      name: draftName.trim() || profile.name,
+      handle: draftHandle.trim() || profile.handle,
+      avatarId: draftAvatarId,
+      campusSlug: draftCampusSlug || null,
+      customCampusRequest: draftCampusSlug ? null : profile.customCampusRequest,
+    });
+    setEditSheetOpen(false);
+  };
 
   return (
     <div className="mx-auto max-w-xl px-4 py-6 sm:px-6 sm:py-10">
-      {/* Header Row: Back + My Profile + Sign Out icon */}
+      {/* Header Row: Back + My Profile + Round Sign Out icon */}
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <Link
@@ -131,25 +154,33 @@ export default function ProfileView() {
         >
           <div className="flex min-w-0 items-center gap-3.5">
             <IllustratedAvatar
-              presetId={avatarId}
+              presetId={profile.avatarId}
               size="md"
               showOnlineDot={true}
             />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <p className="truncate font-title text-[16px] font-bold tracking-[-0.02em] text-[#0B0C0E]">
-                  {name}
+                  {profile.name}
                 </p>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#EFEFF2] px-2 py-0.5 text-[11px] font-medium text-[#3F4450]">
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: activeCampus.color }}
-                  />
-                  {activeCampus.short}
-                </span>
+                {activeCampus || profile.customCampusRequest ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EFEFF2] px-2 py-0.5 text-[11px] font-medium text-[#3F4450]">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{
+                        backgroundColor: activeCampus?.color || "#0B0C0E",
+                      }}
+                    />
+                    {campusDisplayShort}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center rounded-full bg-[#1D4ED8]/10 px-2 py-0.5 text-[11px] font-medium text-[#1D4ED8]">
+                    + Add campus
+                  </span>
+                )}
               </div>
               <p className="mt-0.5 truncate text-[13px] text-[#6B7280]">
-                {email} · @{handle}
+                {profile.email} · @{profile.handle}
               </p>
             </div>
           </div>
@@ -181,7 +212,17 @@ export default function ProfileView() {
                 </span>
               </span>
               <span className="flex items-center gap-2 text-[13px] text-[#6B7280]">
-                <span>{activeCampus.short}</span>
+                <span
+                  className={
+                    !activeCampus && !profile.customCampusRequest
+                      ? "font-medium text-[#1D4ED8]"
+                      : ""
+                  }
+                >
+                  {activeCampus || profile.customCampusRequest
+                    ? campusDisplayShort
+                    : "Choose school"}
+                </span>
                 <CaretRight
                   size={16}
                   weight="regular"
@@ -190,9 +231,9 @@ export default function ProfileView() {
               </span>
             </button>
 
-            {/* My Submitted Products */}
+            {/* Submitted Products */}
             <Link
-              href={`/campus/${activeCampus.slug}`}
+              href={activeCampus ? `/campus/${activeCampus.slug}` : "/campuses"}
               className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
             >
               <span className="flex items-center gap-3">
@@ -249,8 +290,8 @@ export default function ProfileView() {
                 </span>
               </span>
               <ToggleSwitch
-                checked={publicProfile}
-                onChange={setPublicProfile}
+                checked={profile.publicProfile}
+                onChange={(val) => updateProfile({ publicProfile: val })}
                 label="Show in Meet the Builders"
               />
             </div>
@@ -316,9 +357,9 @@ export default function ProfileView() {
                       </p>
                     </div>
                     <ToggleSwitch
-                      checked={notifs.upvotes}
+                      checked={profile.notifications.upvotes}
                       onChange={(val) =>
-                        setNotifs((prev) => ({ ...prev, upvotes: val }))
+                        updateProfile({ notifications: { upvotes: val } })
                       }
                       label="Upvote milestones"
                     />
@@ -334,9 +375,9 @@ export default function ProfileView() {
                       </p>
                     </div>
                     <ToggleSwitch
-                      checked={notifs.approvals}
+                      checked={profile.notifications.approvals}
                       onChange={(val) =>
-                        setNotifs((prev) => ({ ...prev, approvals: val }))
+                        updateProfile({ notifications: { approvals: val } })
                       }
                       label="Submission approvals"
                     />
@@ -345,16 +386,17 @@ export default function ProfileView() {
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-[13.5px] font-medium text-[#0B0C0E]">
-                        Weekly {activeCampus.short} digest
+                        Weekly{" "}
+                        {activeCampus ? activeCampus.short : "campus"} digest
                       </p>
                       <p className="text-[12px] text-[#6B7280]">
                         New tools shipped on your campus every Sunday
                       </p>
                     </div>
                     <ToggleSwitch
-                      checked={notifs.weeklyDigest}
+                      checked={profile.notifications.weeklyDigest}
                       onChange={(val) =>
-                        setNotifs((prev) => ({ ...prev, weeklyDigest: val }))
+                        updateProfile({ notifications: { weeklyDigest: val } })
                       }
                       label="Weekly campus digest"
                     />
@@ -454,12 +496,12 @@ export default function ProfileView() {
               </p>
               <div className="grid grid-cols-6 gap-2">
                 {AVATAR_PRESETS.map((preset) => {
-                  const selected = preset.id === avatarId;
+                  const selected = preset.id === draftAvatarId;
                   return (
                     <button
                       key={preset.id}
                       type="button"
-                      onClick={() => setAvatarId(preset.id)}
+                      onClick={() => setDraftAvatarId(preset.id)}
                       aria-label={preset.label}
                       aria-pressed={selected}
                       className={`relative flex items-center justify-center rounded-full p-0.5 transition-transform duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
@@ -488,8 +530,8 @@ export default function ProfileView() {
                 </span>
                 <input
                   type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
                   className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[14px] text-[#0B0C0E] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
                 />
               </label>
@@ -502,9 +544,11 @@ export default function ProfileView() {
                   <span className="font-mono text-[13px] text-[#8C93A3]">@</span>
                   <input
                     type="text"
-                    value={handle}
+                    value={draftHandle}
                     onChange={(e) =>
-                      setHandle(e.target.value.replace(/\s+/g, "").toLowerCase())
+                      setDraftHandle(
+                        e.target.value.replace(/\s+/g, "").toLowerCase()
+                      )
                     }
                     className="w-full bg-transparent pl-1 text-[14px] text-[#0B0C0E] focus:outline-none"
                   />
@@ -516,10 +560,11 @@ export default function ProfileView() {
                   University
                 </span>
                 <select
-                  value={campusSlug}
-                  onChange={(e) => setCampusSlug(e.target.value)}
+                  value={draftCampusSlug}
+                  onChange={(e) => setDraftCampusSlug(e.target.value)}
                   className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[14px] text-[#0B0C0E] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
                 >
+                  <option value="">Select your university...</option>
                   {CAMPUSES.map((c) => (
                     <option key={c.slug} value={c.slug}>
                       {c.short} — {c.name}
@@ -532,10 +577,10 @@ export default function ProfileView() {
             <div className="mt-6 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setEditSheetOpen(false)}
+                onClick={handleSaveEdit}
                 className="h-10 w-full rounded-xl bg-[#0B0C0E] px-4 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] cursor-pointer"
               >
-                Done
+                Save changes
               </button>
             </div>
           </div>

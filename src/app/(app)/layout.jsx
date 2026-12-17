@@ -1,6 +1,7 @@
 import TopBar from "@/components/shell/TopBar";
 import MobileDock from "@/components/shell/MobileDock";
 import Footer from "@/components/shell/Footer";
+import CampusPromptModal from "@/components/onboarding/CampusPromptModal";
 
 export default function AppShellLayout({ children }) {
   return (
@@ -9,6 +10,7 @@ export default function AppShellLayout({ children }) {
       <main className="flex-1">{children}</main>
       <Footer />
       <MobileDock />
+      <CampusPromptModal />
     </div>
   );
 }
