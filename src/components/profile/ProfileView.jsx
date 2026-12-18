@@ -13,6 +13,7 @@ import {
   FileText,
   Headset,
   Sparkle,
+  PencilLine,
   Check,
   X,
 } from "@phosphor-icons/react";
@@ -414,6 +415,32 @@ export default function ProfileView() {
                 </div>
               )}
             </div>
+
+            {/* Chief Editor / Admin Studio Shortcut (shown for editor/admin roles or local preview) */}
+            {(!authenticated ||
+              profile.role === "editor" ||
+              profile.role === "admin") && (
+              <Link
+                href="/admin/stories"
+                className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
+              >
+                <span className="flex items-center gap-3">
+                  <PencilLine
+                    size={19}
+                    weight="regular"
+                    className="text-[#6B7280]"
+                  />
+                  <span className="text-[14.5px] font-medium text-[#0B0C0E]">
+                    Editorial Studio (Stories)
+                  </span>
+                </span>
+                <CaretRight
+                  size={16}
+                  weight="regular"
+                  className="text-[#9CA3AF] transition-transform duration-150 group-hover:translate-x-0.5"
+                />
+              </Link>
+            )}
 
             {/* Nominate a Builder */}
             <Link

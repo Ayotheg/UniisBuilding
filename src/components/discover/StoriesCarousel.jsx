@@ -56,9 +56,17 @@ export default function StoriesCarousel({ stories = [] }) {
     <section aria-label="Top builder stories" className="space-y-3">
       {/* Header Row */}
       <div className="flex items-center justify-between">
-        <p className="text-[13px] font-medium text-[#6B7280]">
-          Top stories · Builders featured
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="text-[13px] font-medium text-[#6B7280]">
+            Top stories · Builders featured
+          </p>
+          <Link
+            href="/stories"
+            className="text-[12.5px] font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
+          >
+            All
+          </Link>
+        </div>
 
         <div className="flex items-center gap-1">
           <button
@@ -140,9 +148,14 @@ export default function StoriesCarousel({ stories = [] }) {
           {/* Horizontal split: Quote left + Portrait tucked flush on right (both mobile & desktop) */}
           <div className="relative z-10 mt-3 flex flex-1 items-end justify-between gap-3">
             <div className="flex h-full min-w-0 flex-1 flex-col justify-between pr-1">
-              <blockquote className="line-clamp-3 font-title text-[16px] sm:text-[19px] font-bold leading-[1.22] tracking-[-0.02em] text-white">
-                “{active.quote}”
-              </blockquote>
+              <Link
+                href={`/stories/${active.slug}`}
+                className="group/quote block focus:outline-none focus-visible:underline"
+              >
+                <blockquote className="line-clamp-3 font-title text-[16px] sm:text-[19px] font-bold leading-[1.22] tracking-[-0.02em] text-white group-hover/quote:text-white/90 transition-colors duration-150">
+                  “{active.quote}”
+                </blockquote>
+              </Link>
 
               <div className="flex items-center gap-1.5 text-[12px] text-white/60">
                 <span className="font-medium text-white/95">
@@ -155,12 +168,13 @@ export default function StoriesCarousel({ stories = [] }) {
                 >
                   {active.campusShort}
                 </Link>
-                <span className="hidden sm:inline" aria-hidden="true">
-                  ·
-                </span>
-                <span className="hidden sm:inline font-mono text-[11px] text-white/50">
+                <span aria-hidden="true">·</span>
+                <Link
+                  href={`/stories/${active.slug}`}
+                  className="font-mono text-[11px] text-white/65 hover:text-white underline decoration-white/25 underline-offset-4"
+                >
                   {active.readTime}
-                </span>
+                </Link>
               </div>
             </div>
 

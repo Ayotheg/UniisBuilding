@@ -206,3 +206,11 @@ export async function getStories() {
   cacheTag("directory");
   return withFallback(fetchStories, getMockStories, "getStories");
 }
+
+export async function getStoryBySlug(slug) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  const stories = await getStories();
+  return stories.find((s) => s.slug === slug) || null;
+}
