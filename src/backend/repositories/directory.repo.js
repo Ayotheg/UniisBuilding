@@ -1,4 +1,5 @@
 import { createPublicSupabaseClient } from "../supabase/server";
+import { toOptimizedLogoUrl } from "../media/imagekit";
 
 /**
  * Mappers convert Postgres snake_case rows into the exact camelCase shapes
@@ -23,7 +24,7 @@ function mapProductRow(row) {
     builderHandle: builder.handle || "",
     builderName: builder.name || "",
     upvotes: row.upvote_count ?? 0,
-    logo: row.logo_url || null,
+    logo: toOptimizedLogoUrl(row.logo_url) || null,
     darkLogoWell: Boolean(row.dark_logo_well),
     url: row.live_url,
   };

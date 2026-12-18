@@ -1,4 +1,5 @@
 import { provisionBuilderForUser } from "./auth.service";
+import { toOptimizedLogoUrl } from "../media/imagekit";
 
 export const VALID_CATEGORIES = new Set([
   "finance",
@@ -191,5 +192,6 @@ export async function uploadProductLogo(supabase, user, file) {
     status: 201,
     path: objectPath,
     publicUrl: urlData.publicUrl,
+    cdnUrl: toOptimizedLogoUrl(urlData.publicUrl),
   };
 }

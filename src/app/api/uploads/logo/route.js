@@ -34,7 +34,12 @@ export async function POST(request) {
     }
 
     return NextResponse.json(
-      { ok: true, path: result.path, publicUrl: result.publicUrl },
+      {
+        ok: true,
+        path: result.path,
+        publicUrl: result.publicUrl,
+        cdnUrl: result.cdnUrl,
+      },
       { status: result.status }
     );
   } catch (err) {
