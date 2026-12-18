@@ -2,7 +2,7 @@
 
 > **Audience:** Designer + the coding model that will implement this.
 > **Scope (this round):** Global app shell (top bar, desktop nav, mobile dock, icons), the **Discover** page, the **individual Campus page** (with glyph effects), and the **Footer**.
-> **Out of scope (later):** Builders directory, Submit flow, Profile, Clerk wiring, Supabase data.
+> **Out of scope (later):** Builders directory, Submit flow, Profile, Supabase Auth wiring, Supabase data.
 
 The current reference UI works but feels generic: a thin text navbar, mixed icon styles, a plain leaderboard list, a grey "FUTA" block on the campus page and a footer that is just a line of links. The redesign should feel like a **neutral editorial gallery** that any school can sit in, with personality coming from **type and glyphs** rather than brand colors.
 

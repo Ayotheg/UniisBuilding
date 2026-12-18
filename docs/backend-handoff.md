@@ -1,6 +1,6 @@
 # UniBuilds — Backend Engineering Handoff Guide
 
-This document contains everything needed to wire **Clerk (Google Auth)**, **Supabase (PostgreSQL + Storage)**, **Delayed Campus Capture**, **Upvotes**, **Notifications**, and **Role-Based Admin/Editor Access** into the existing UniBuilds Next.js frontend.
+This document contains everything needed to wire **Supabase Auth (Google OAuth)**, **Supabase (PostgreSQL + Storage + Edge Functions)**, **Delayed Campus Capture**, **Upvotes**, **Notifications**, and **Role-Based Admin/Editor Access** into the existing UniBuilds Next.js frontend.
 
 ---
 
@@ -9,7 +9,7 @@ This document contains everything needed to wire **Clerk (Google Auth)**, **Supa
 - **Stack:** Next.js `16.5.2` (App Router, JavaScript `.js`/`.jsx` only — no TypeScript required), Tailwind CSS `4.3.3`.
 - **`cacheComponents: true` is enabled** in `next.config.mjs` (Next.js 16 Partial Prerendering / Cache Components):
   - Public directory pages (`/discover`, `/campuses`, `/campus/[slug]`) prerender static HTML shells for fast SEO.
-  - **Rule:** Never call dynamic request APIs (`cookies()`, `headers()`, Clerk `auth()` / `currentUser()`) directly at the top level of an uncached Server Component without wrapping it in `<Suspense>`—or fetch user-specific session state from client hooks (`/api/me`) and mutate via Route Handlers or Server Actions.
+  - **Rule:** Never call dynamic request APIs (`cookies()`, `headers()`, `supabase.auth.getUser()`) directly at the top level of an uncached Server Component without wrapping it in `<Suspense>`—or fetch user-specific session state from client hooks (`/api/me` or browser Supabase client) and mutate via Route Handlers or Server Actions.
 - **Zero-UI-Rewrite Adapter Pattern:** The entire frontend reads/writes through **two clean files**:
   1. `src/lib/queries.js` — public directory reads (`getCampuses`, `getCampus`, `getLeaderboard`, `getProducts`, `getProductsByCampus`, `getBuilders`, `getStories`).
   2. `src/lib/userProfileStore.js` — authenticated user profile, delayed school capture, illustrated avatar preset, and notification preferences (`fetchUserProfile`, `updateUserProfile`, `saveUserCampus`, `useUserProfile`).
@@ -20,9 +20,11 @@ This document contains everything needed to wire **Clerk (Google Auth)**, **Supa
 
 Copy `.env.example` to `.env.local` and populate:
 
-- **Clerk:** Enable **Google OAuth only** in the Clerk Dashboard (disable password/phone fields so login matches the single *"Continue with Google"* button on `/`). Configure Clerk's **Supabase integration** (Third-Party Auth) so Supabase RLS can verify `auth.jwt() ->> 'sub'`.
-- **Supabase:** Project URL, `ANON_KEY` (public reads + Clerk-authenticated RLS), and `SERVICE_ROLE_KEY` (server-only webhooks & cron jobs).
-- **Resend + Cron:** For sending transactional emails (upvote milestones, product approval, Sunday campus digest).
+- **Supabase (`@supabase/supabase-js` + `@supabase/ssr`):**
+  - Enable **Google OAuth** in **Supabase Dashboard → Authentication → Providers → Google** (disable email/password signup if you want login to match the single *"Continue with Google"* button on `/`).
+  - Add `http://localhost:3000/auth/callback` (and your production `/auth/callback` URL) under **Authentication → URL Configuration → Redirect URLs**.
+  - Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and server-only `SUPABASE_SERVICE_ROLE_KEY`.
+- **Resend + Cron:** For sending transactional emails (upvote milestones, product approval via Supabase Edge Function, Sunday campus digest).
 
 ---
 
@@ -64,14 +66,15 @@ create table public.communities (
 );
 
 -- ============================================================================
--- 3. USERS / BUILDERS (Synced with Clerk)
+-- 3. USERS / BUILDERS (1:1 with Supabase `auth.users`)
+-- Note: `id` directly references `auth.users(id)` so native `auth.uid()` works
+-- seamlessly across RLS policies with zero external webhook sync!
 -- Note: `campus_id` is intentionally NULLABLE so first-time Google login has
 -- zero upfront onboarding friction. Captured later via CampusPromptModal.
 -- Note: `avatar_id` stores one of the 6 SVG preset IDs (never real photos).
 -- ============================================================================
 create table public.builders (
-  id uuid primary key default gen_random_uuid(),
-  clerk_user_id text not null unique,
+  id uuid primary key references auth.users(id) on delete cascade,
   email text not null,
   name text not null,
   handle text not null unique,
@@ -89,6 +92,49 @@ create table public.builders (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Auto-provision `public.builders` row on first Google OAuth login (zero real photos stored!)
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  presets text[] := array['futa-hoodie', 'emerald-crew', 'slate-tee', 'amber-cap', 'violet-knit', 'rose-jacket'];
+  picked_avatar text;
+  raw_name text;
+  base_handle text;
+begin
+  -- Pick deterministic illustrated SVG avatar from user UUID (ignores Google `avatar_url`)
+  picked_avatar := presets[1 + (abs(hashtext(new.id::text)) % 6)];
+  raw_name := coalesce(
+    new.raw_user_meta_data ->> 'full_name',
+    new.raw_user_meta_data ->> 'name',
+    split_part(new.email, '@', 1)
+  );
+  base_handle := lower(regexp_replace(split_part(new.email, '@', 1), '[^a-z0-9_]', '', 'g'));
+  if length(base_handle) < 3 then
+    base_handle := 'builder';
+  end if;
+
+  insert into public.builders (id, email, name, handle, avatar_id, campus_id)
+  values (
+    new.id,
+    new.email,
+    raw_name,
+    base_handle || '_' || substr(replace(new.id::text, '-', ''), 1, 4),
+    picked_avatar,
+    null -- intentionally NULL; captured later when scrolling past Leaderboard
+  )
+  on conflict (id) do nothing;
+
+  return new;
+end;
+$$;
+
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_new_auth_user();
 
 -- ============================================================================
 -- 4. PRODUCTS
@@ -222,35 +268,58 @@ group by c.id;
 ### Row-Level Security (RLS) Summary
 Enable RLS on all tables (`alter table public.<name> enable row level security;`) and add policies:
 - **Public read (`SELECT`):** Anyone (including anonymous visitors / Googlebot) can read `campuses` (`is_approved = true`), `communities`, `products` (`status = 'approved'`), `stories` (`status = 'published'`), and `builders` (`public_profile = true` — excluding `email` via a public view or explicit column select).
-- **Authenticated self-update:** A signed-in user (`clerk_user_id = (select auth.jwt() ->> 'sub')`) can `SELECT` and `UPDATE` their own row in `builders` (except the `role` column—guard `role` changes with a trigger or Service Role route!), `INSERT`/`DELETE` their own `upvotes`, `INSERT` pending `products`, and `SELECT`/`UPDATE` (`read_at`) their own `notifications`.
+- **Authenticated self-update:** A signed-in user (`id = (select auth.uid())`) can `SELECT` and `UPDATE` their own row in `builders` (except the `role` column—guard `role` changes with a `BEFORE UPDATE` trigger so non-admins cannot escalate their own `role`!), `INSERT`/`DELETE` their own `upvotes` (`builder_id = (select auth.uid())`), `INSERT` pending `products` (`submitted_by = (select auth.uid())`), and `SELECT`/`UPDATE` (`read_at`) their own `notifications` (`recipient_id = (select auth.uid())`).
 - **Editor & Admin:** Users with `role in ('editor', 'admin')` can manage `stories`; users with `role = 'admin'` can approve `products` and `campuses`.
 
 ---
 
-## 4. Auth & Delayed School Capture Flow (Exact Wiring)
+## 4. Supabase Auth & Delayed School Capture Flow (Exact Wiring)
+
+Install the official SSR packages:
+```bash
+npm.cmd install @supabase/supabase-js @supabase/ssr
+```
+
+Create standard browser (`src/lib/supabase/client.js`) and server (`src/lib/supabase/server.js`) clients using `@supabase/ssr`, plus `src/app/auth/callback/route.js`:
+```js
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+export async function GET(request) {
+  const { searchParams, origin } = new URL(request.url);
+  const code = searchParams.get("code");
+  const next = searchParams.get("next") ?? "/discover";
+
+  if (code) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) {
+      return NextResponse.redirect(`${origin}${next}`);
+    }
+  }
+  return NextResponse.redirect(`${origin}/`);
+}
+```
 
 ### Step A — Intro Screen (`src/components/IceCubeJarIntro.jsx`)
 - `IceCubeJarIntro` already accepts an `onContinueWithGoogle` prop.
-- Wrap the app in `<ClerkProvider>` inside `src/app/layout.js` (or pass a thin client wrapper on `/`).
-- In `onContinueWithGoogle`, trigger Clerk OAuth directly to `/discover` with **zero onboarding questions**:
+- Pass a thin client handler on `/` that triggers Supabase Google OAuth directly to `/discover` with **zero onboarding questions**:
   ```js
-  signIn.authenticateWithRedirect({
-    strategy: "oauth_google",
-    redirectUrl: "/sso-callback",
-    redirectUrlComplete: "/discover",
+  const supabase = createBrowserClient();
+  await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${window.location.origin}/auth/callback?next=/discover`,
+    },
   });
   ```
-- If the user already has an active Clerk session when visiting `/`, redirect directly to `/discover`.
+- If the user already has an active Supabase session when visiting `/`, redirect directly to `/discover`.
 
-### Step B — Provisioning the User Row (No Real Photos!)
-- Via Clerk `user.created` webhook (`POST /api/webhooks/clerk`) **or** lazy upsert inside `GET /api/me`:
-  - Insert into `public.builders`:
-    - `clerk_user_id`: Clerk `user.id`
-    - `email`: primary Google email
-    - `name`: `firstName + lastName` (fallback to email prefix)
-    - `handle`: slugified unique handle (e.g. `sambuilds` or `sam_482`)
-    - `avatar_id`: pick deterministically from `['futa-hoodie', 'emerald-crew', 'slate-tee', 'amber-cap', 'violet-knit', 'rose-jacket']` (e.g. `presets[hash(user.id) % 6]`). **Do not store or display Clerk's `imageUrl`**—every user on UniBuilds uses an illustrated SVG avatar (`src/components/ui/IllustratedAvatar.jsx`).
-    - `campus_id`: **`NULL`** initially.
+### Step B — Auto-Provisioning the User Row (No Real Photos!)
+- Handled **automatically in PostgreSQL** by the `on_auth_user_created` trigger in §3 above!
+- The instant Google OAuth completes:
+  - `public.builders` receives a row with `id = auth.users.id`, a deterministic illustrated SVG `avatar_id` (ignoring Google's `avatar_url`), and `campus_id = NULL`.
+  - No external auth webhook endpoint is needed.
 
 ### Step C — Delayed School Picker (`CampusPromptModal.jsx` + `userProfileStore.js`)
 The frontend flow is **already built and wired**:
@@ -260,15 +329,17 @@ The frontend flow is **already built and wired**:
 4. When they tap a listed campus (e.g. `FUTA`) or submit an unlisted university (`"My school isn't listed"`):
    - It calls `saveUserCampus(campusSlug, customCampusName)` in `src/lib/userProfileStore.js`.
    - **Your backend task in `src/lib/userProfileStore.js`:**
-     - Replace `fetchUserProfile()` with `fetch("/api/me").then(r => r.json())`.
-     - Replace `updateUserProfile(patch)` with `fetch("/api/me", { method: "PATCH", body: JSON.stringify(patch) }).then(r => r.json())` (keep the `window.dispatchEvent(new CustomEvent(CHANGE_EVENT, ...))` line so `TopBar`, `CampusPromptModal`, and `ProfileView` stay synced instantaneously!).
-   - In `PATCH /api/me`:
-     - Resolve `campusSlug` -> `campuses.id` and update `builders.campus_id` (or store `builders.custom_campus_request` and optionally insert an unapproved `campuses` row with `is_approved = false` for admin review).
-     - Because `campus_id` is now non-null in Postgres, `GET /api/me` returns `campusSlug: "futa"` on every device (phone, tablet, laptop) and **never asks the user again**.
+     - Replace `fetchUserProfile()` with a Supabase query (`builders` joined with `campuses(slug)`) for `supabase.auth.getUser()` (or `fetch("/api/me")`).
+     - Replace `updateUserProfile(patch)` with a Supabase `update` on `public.builders` where `id = user.id` (or `PATCH /api/me`), keeping the `window.dispatchEvent(new CustomEvent(CHANGE_EVENT, ...))` line so `TopBar`, `CampusPromptModal`, and `ProfileView` stay synced instantaneously!
+   - Because `campus_id` is now non-null in Postgres, `fetchUserProfile()` returns `campusSlug: "futa"` on every device (phone, tablet, laptop) and **never asks the user again**.
 
 ### Step D — Profile Page (`src/components/profile/ProfileView.jsx`)
 - Already reads and updates `name`, `handle`, `avatarId`, `campusSlug`, `publicProfile`, and `notifications` (`upvotes`, `approvals`, `weeklyDigest`) through `useUserProfile()`.
-- Wire the top-right round Sign Out button (`onClick`) to Clerk's `useClerk().signOut({ redirectUrl: "/" })`.
+- Wire the top-right round Sign Out button (`onClick`) to:
+  ```js
+  await supabase.auth.signOut();
+  router.push("/");
+  ```
 
 ---
 
@@ -288,12 +359,125 @@ In your `POST /api/products/[slug]/upvote` Route Handler / Server Action:
    - `INSERT INTO public.notifications (...) ON CONFLICT (dedupe_key) DO NOTHING RETURNING *`.
    - Only if a new row was inserted (meaning this milestone hasn't fired before), send a short congratulatory email via Resend (`"🎉 Maps By FUTA just passed 50 upvotes on UniBuilds!"`) and stamp `emailed_at = now()`.
 
-### 5.2 Event 2 — Product & Campus Approvals
-In your Admin approval endpoint (`PATCH /api/admin/products/[id]`):
-1. Verify caller has `builders.role === 'admin'`.
-2. Update `products.status = 'approved', approved_at = now()`.
-3. Fetch `owner` (`products.submitted_by`). If `owner.notify_approvals === true`:
-   - Insert notification (`dedupe_key = "approved:product:" + product.id`) and send Resend email with a direct link to `/campus/<slug>`.
+### 5.2 Event 2 — Instant Approval Email via Supabase Edge Function
+Using a **Supabase Database Webhook -> Supabase Edge Function** ensures that the moment an Admin approves a product (whether from `/admin` **or** directly inside the Supabase Table Editor), an instant custom listing email is dispatched asynchronously to the student builder.
+
+1. **Create the Edge Function (`supabase/functions/notify-product-approved/index.ts`):**
+```ts
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+Deno.serve(async (req) => {
+  // Verify shared webhook secret from Supabase Database Webhook header
+  const secret = req.headers.get("x-webhook-secret");
+  if (secret !== Deno.env.get("WEBHOOK_SECRET")) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  const payload = await req.json();
+  const record = payload.record;
+  const oldRecord = payload.old_record;
+
+  // Fire only on transition -> 'approved'
+  if (!record || record.status !== "approved" || oldRecord?.status === "approved") {
+    return Response.json({ skipped: true });
+  }
+
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+  );
+
+  // Fetch builder email + preferences and campus slug
+  const [{ data: builder }, { data: campus }] = await Promise.all([
+    supabase
+      .from("builders")
+      .select("id, email, name, notify_approvals")
+      .eq("id", record.submitted_by)
+      .single(),
+    supabase
+      .from("campuses")
+      .select("slug, short, name")
+      .eq("id", record.campus_id)
+      .single(),
+  ]);
+
+  if (!builder || !builder.notify_approvals) {
+    return Response.json({ skipped: "notifications_disabled" });
+  }
+
+  const campusUrl = `${Deno.env.get("PUBLIC_APP_URL")}/campus/${campus?.slug ?? ""}`;
+  const dedupeKey = `approved:product:${record.id}`;
+
+  // Idempotent insert so re-toggling status never double-emails the builder
+  const { data: notif } = await supabase
+    .from("notifications")
+    .upsert(
+      {
+        recipient_id: builder.id,
+        type: "submission_approved",
+        title: `${record.name} is now live on UniBuilds`,
+        body: `Your product is listed on the ${campus?.short ?? "campus"} directory.`,
+        action_url: campusUrl,
+        dedupe_key: dedupeKey,
+      },
+      { onConflict: "dedupe_key", ignoreDuplicates: true }
+    )
+    .select()
+    .maybeSingle();
+
+  if (!notif) {
+    return Response.json({ skipped: "already_sent" });
+  }
+
+  // Send custom email via Resend
+  const emailRes = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: Deno.env.get("EMAIL_FROM") ?? "UniBuilds <notifications@yourdomain.com>",
+      to: [builder.email],
+      subject: `Your product ${record.name} is now live on UniBuilds`,
+      html: `
+        <div style="font-family: sans-serif; color: #0B0C0E; max-width: 480px; line-height: 1.55;">
+          <p style="font-weight: 700; font-size: 18px; margin-bottom: 8px;">UniBuilds.</p>
+          <p>Hey ${builder.name.split(" ")[0]},</p>
+          <p><strong>${record.name}</strong> has been approved and is now live on the <strong>${campus?.short ?? "campus"}</strong> page.</p>
+          <p style="margin: 24px 0;">
+            <a href="${campusUrl}" style="background: #0B0C0E; color: #FFFFFF; padding: 11px 18px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 14px;">
+              View on ${campus?.short ?? "UniBuilds"} →
+            </a>
+          </p>
+          <p style="color: #6B7280; font-size: 13px;">Share your campus link with classmates to climb the leaderboard.</p>
+        </div>
+      `,
+    }),
+  });
+
+  if (emailRes.ok) {
+    await supabase
+      .from("notifications")
+      .update({ emailed_at: new Date().toISOString() })
+      .eq("id", notif.id);
+  }
+
+  return Response.json({ sent: emailRes.ok });
+});
+```
+
+2. **Wire the Database Webhook in Supabase Dashboard:**
+   - Go to **Database → Webhooks → Create a new hook**:
+     - **Table:** `public.products`
+     - **Events:** `UPDATE`
+     - **Type:** `Supabase Edge Functions` → select `notify-product-approved`
+     - **HTTP Headers:** `x-webhook-secret: <your_WEBHOOK_SECRET>`
+   - Set Edge Function secrets:
+     ```bash
+     supabase secrets set WEBHOOK_SECRET=... RESEND_API_KEY=... EMAIL_FROM="..." PUBLIC_APP_URL=https://...
+     supabase functions deploy notify-product-approved --no-verify-jwt
+     ```
 
 ### 5.3 Event 3 — Weekly Campus Digest (Every Sunday)
 Create `src/app/api/cron/weekly-digest/route.js` secured via `Authorization: Bearer ${process.env.CRON_SECRET}` and schedule in `vercel.json`:
@@ -330,14 +514,26 @@ Replace the mock arrays in `src/lib/queries.js` with server-side Supabase querie
 
 > **Tip for Next.js 16 Cache Components:** Add `'use cache'` + `cacheTag('directory')` (see `node_modules/next/dist/docs/`) to the public read functions in `src/lib/queries.js`, and call `revalidateTag('directory')` whenever a product is approved, upvoted, or a story is published!
 
+### Trending Product Ranking Formula (SQL)
+For the *Top shipped* feed on `/discover`, rank approved products using a time-decay SQL expression so newly approved launches get visibility alongside all-time leaders (while `/campus/[slug]` sorts by `upvote_count desc`):
+```sql
+select *,
+  (upvote_count + 1)::float
+  / power(greatest(0, extract(epoch from (now() - coalesce(approved_at, created_at))) / 3600.0) + 2.0, 1.5)
+  as trending_score
+from public.products
+where status = 'approved'
+order by trending_score desc;
+```
+
 ---
 
-## 7. Roles for Founder & Chief Editor (No Shared Google Passwords)
+## 7. Roles & Tiptap Story Studio (`/admin` & `/admin/stories`)
 
-1. Both the **Founder** and **Chief Editor** sign in normally with their own Google accounts via Clerk.
+1. Both the **Founder** and **Chief Editor** sign in normally with their own Google accounts via Supabase Auth.
 2. In Supabase Table Editor (`public.builders`), set:
    - Founder's row: `role = 'admin'`
    - Chief Editor's row: `role = 'editor'`
-3. Protect future moderation/editorial routes:
-   - `/admin` -> requires `role === 'admin'` (product & campus moderation queue).
-   - `/admin/stories` -> requires `role in ('editor', 'admin')` (Markdown/rich-text editor writing to `public.stories`).
+3. Protected moderation & editorial routes:
+   - `/admin` -> requires `role === 'admin'` (1-click Approve/Reject queue for pending `products` and unlisted `campuses`).
+   - `/admin/stories` -> requires `role in ('editor', 'admin')`. Uses **Tiptap** (`@tiptap/react`) styled with UniBuilds typography tokens (`Satoshi`, `Figtree`, `#111214` pull-quotes), saving serialized HTML/JSON into `public.stories` + linking `featured_product_id` so the published story syncs directly with the Discover spotlight card.

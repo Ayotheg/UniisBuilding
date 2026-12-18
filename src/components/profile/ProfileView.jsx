@@ -130,10 +130,10 @@ export default function ProfileView() {
         </button>
       </div>
 
-      {/* Preview sign-out toast (until Clerk is wired) */}
+      {/* Preview sign-out toast (until Supabase Auth is wired) */}
       {signedOutBanner && (
         <div className="card-ring mb-5 flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-[13.5px] text-[#3F4450]">
-          <span>Sign out will connect to Clerk once auth is wired.</span>
+          <span>Sign out will connect to Supabase Auth once wired.</span>
           <button
             type="button"
             onClick={() => setSignedOutBanner(false)}

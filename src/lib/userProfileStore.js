@@ -8,13 +8,12 @@ import { useCallback, useEffect, useState } from "react";
  * CURRENT MODE (Pre-Backend):
  *   Uses an in-memory + temporary browser storage fallback (`STORAGE_KEY`) and
  *   broadcasts changes across components (`TopBar`, `CampusPromptModal`, `ProfileView`)
- *   so the full UX works end-to-end without requiring Clerk/Supabase keys yet.
+ *   so the full UX works end-to-end without requiring Supabase keys yet.
  *
  * BACKEND HANDOFF (See `docs/backend-handoff.md` §4):
- *   Replace the bodies of `fetchUserProfile`, `updateUserProfile`, and
- *   `dismissCampusPromptForSession` with calls to your `/api/me` route or
- *   Next.js Server Actions backed by Clerk `auth()` + Supabase `builders` table.
- *   No UI component changes required.
+ *   Replace the bodies of `fetchUserProfile` and `updateUserProfile` with
+ *   Supabase Auth (`supabase.auth.getUser()`) + `public.builders` queries/updates
+ *   (or `/api/me`). No UI component changes required.
  */
 
 const STORAGE_KEY = "unibuilds.mock_profile.v1";
