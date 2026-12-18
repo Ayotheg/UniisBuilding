@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import IceCubeJarIntro from "@/components/IceCubeJarIntro";
+import IntroAuthWrapper from "@/components/auth/IntroAuthWrapper";
 import { CUBE_LOGOS } from "@/data/cubeLogos";
 
 const IMAGE_EXTENSIONS = new Set([
@@ -85,5 +85,5 @@ function getCubeLogos() {
 
 export default function Home() {
   const logos = getCubeLogos();
-  return <IceCubeJarIntro logos={logos} />;
+  return <IntroAuthWrapper logos={logos} />;
 }

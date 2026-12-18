@@ -1,13 +1,36 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { CAMPUSES } from "@/data/campuses";
 import { PRODUCTS, CATEGORIES } from "@/data/products";
 import { BUILDERS } from "@/data/builders";
 import { STORIES } from "@/data/stories";
+import { isSupabaseConfigured } from "@/backend/supabase/config";
+import {
+  fetchBuilders,
+  fetchCampusBySlug,
+  fetchCampuses,
+  fetchLeaderboard,
+  fetchProducts,
+  fetchProductsByCampus,
+  fetchStories,
+} from "@/backend/repositories/directory.repo";
+
+/**
+ * Contract Bridge: Public Directory Queries
+ *
+ * - Keeps the exact return shapes expected by all UI components.
+ * - Uses Supabase (`src/backend/repositories/directory.repo.js`) when
+ *   NEXT_PUBLIC_SUPABASE_URL & NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY are set.
+ * - Automatically falls back to mock fixtures in `src/data/*` if env vars
+ *   are missing, so frontend-only development never breaks.
+ */
 
 export function getCategories() {
   return CATEGORIES;
 }
 
-export function getCampuses() {
+// ---- Mock fallbacks (used when Supabase env vars are not configured) ----
+
+function getMockCampuses() {
   return CAMPUSES.map((campus) => {
     const campusProducts = PRODUCTS.filter((p) => p.campusSlug === campus.slug);
     const totalUpvotes = campusProducts.reduce((sum, p) => sum + p.upvotes, 0);
@@ -19,18 +42,8 @@ export function getCampuses() {
   });
 }
 
-export function getCampus(slug) {
-  const all = getLeaderboard("products");
-  const index = all.findIndex((c) => c.slug === slug);
-  if (index === -1) return null;
-  return {
-    ...all[index],
-    rank: index + 1,
-  };
-}
-
-export function getLeaderboard(metric = "products") {
-  const campuses = getCampuses();
+function getMockLeaderboard(metric = "products") {
+  const campuses = getMockCampuses();
   return [...campuses].sort((a, b) => {
     if (metric === "upvotes") {
       return b.totalUpvotes - a.totalUpvotes || b.productCount - a.productCount;
@@ -39,7 +52,17 @@ export function getLeaderboard(metric = "products") {
   });
 }
 
-export function getProducts() {
+function getMockCampus(slug) {
+  const all = getMockLeaderboard("products");
+  const index = all.findIndex((c) => c.slug === slug);
+  if (index === -1) return null;
+  return {
+    ...all[index],
+    rank: index + 1,
+  };
+}
+
+function getMockProducts() {
   const campusMap = Object.fromEntries(CAMPUSES.map((c) => [c.slug, c]));
   return [...PRODUCTS]
     .sort((a, b) => b.upvotes - a.upvotes)
@@ -50,21 +73,13 @@ export function getProducts() {
     }));
 }
 
-export function getProductsByCampus(slug, category = null) {
-  const all = getProducts().filter((p) => p.campusSlug === slug);
+function getMockProductsByCampus(slug, category = null) {
+  const all = getMockProducts().filter((p) => p.campusSlug === slug);
   if (!category || category === "all") return all;
   return all.filter((p) => p.category === category);
 }
 
-export function getCampusCategoryCounts(slug) {
-  const campusProducts = PRODUCTS.filter((p) => p.campusSlug === slug);
-  return CATEGORIES.map((cat) => ({
-    ...cat,
-    count: campusProducts.filter((p) => p.category === cat.slug).length,
-  })).filter((c) => c.count > 0);
-}
-
-export function getBuilders(campusSlug = null) {
+function getMockBuilders(campusSlug = null) {
   const campusMap = Object.fromEntries(CAMPUSES.map((c) => [c.slug, c]));
   const productMap = Object.fromEntries(PRODUCTS.map((p) => [p.slug, p]));
   const list = campusSlug
@@ -81,7 +96,7 @@ export function getBuilders(campusSlug = null) {
   }));
 }
 
-export function getStories() {
+function getMockStories() {
   const productMap = Object.fromEntries(PRODUCTS.map((p) => [p.slug, p]));
   const campusMap = Object.fromEntries(CAMPUSES.map((c) => [c.slug, c]));
 
@@ -100,4 +115,94 @@ export function getStories() {
         : null,
     };
   });
+}
+
+async function withFallback(liveFn, mockFn, label) {
+  if (!isSupabaseConfigured()) {
+    return mockFn();
+  }
+  try {
+    return await liveFn();
+  } catch (err) {
+    console.warn(`[UniBuilds] Supabase query "${label}" failed; falling back to mock data:`, err?.message || err);
+    return mockFn();
+  }
+}
+
+// ---- Exported Public Directory Queries ----
+
+export async function getCampuses() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  return withFallback(fetchCampuses, getMockCampuses, "getCampuses");
+}
+
+export async function getCampus(slug) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  return withFallback(
+    () => fetchCampusBySlug(slug),
+    () => getMockCampus(slug),
+    `getCampus(${slug})`
+  );
+}
+
+export async function getLeaderboard(metric = "products") {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  return withFallback(
+    () => fetchLeaderboard(metric),
+    () => getMockLeaderboard(metric),
+    `getLeaderboard(${metric})`
+  );
+}
+
+export async function getProducts() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  return withFallback(fetchProducts, getMockProducts, "getProducts");
+}
+
+export async function getProductsByCampus(slug, category = null) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  return withFallback(
+    () => fetchProductsByCampus(slug, category),
+    () => getMockProductsByCampus(slug, category),
+    `getProductsByCampus(${slug})`
+  );
+}
+
+export async function getCampusCategoryCounts(slug) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  const campusProducts = await getProductsByCampus(slug);
+  return CATEGORIES.map((cat) => ({
+    ...cat,
+    count: campusProducts.filter((p) => p.category === cat.slug).length,
+  })).filter((c) => c.count > 0);
+}
+
+export async function getBuilders(campusSlug = null) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  return withFallback(
+    () => fetchBuilders(campusSlug),
+    () => getMockBuilders(campusSlug),
+    `getBuilders(${campusSlug || "all"})`
+  );
+}
+
+export async function getStories() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  return withFallback(fetchStories, getMockStories, "getStories");
 }

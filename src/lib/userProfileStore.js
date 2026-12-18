@@ -3,17 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 
 /**
- * Swap-ready User Profile & Preferences Store Adapter.
+ * Contract Bridge: User Profile & Preferences Store Adapter.
  *
- * CURRENT MODE (Pre-Backend):
- *   Uses an in-memory + temporary browser storage fallback (`STORAGE_KEY`) and
- *   broadcasts changes across components (`TopBar`, `CampusPromptModal`, `ProfileView`)
- *   so the full UX works end-to-end without requiring Supabase keys yet.
- *
- * BACKEND HANDOFF (See `docs/backend-handoff.md` §4):
- *   Replace the bodies of `fetchUserProfile` and `updateUserProfile` with
- *   Supabase Auth (`supabase.auth.getUser()`) + `public.builders` queries/updates
- *   (or `/api/me`). No UI component changes required.
+ * - When a user is authenticated with Supabase Auth, reads & writes live
+ *   through `/api/me` backed by `public.builders` in Postgres.
+ * - When unauthenticated or running without Supabase env vars, gracefully
+ *   falls back to localStorage so frontend-only previews keep working.
+ * - Broadcasts updates via `CHANGE_EVENT` so `TopBar`, `CampusPromptModal`,
+ *   `ProfileView`, and `UpvoteButton` stay instantaneously synced.
  */
 
 const STORAGE_KEY = "unibuilds.mock_profile.v1";
@@ -26,16 +23,24 @@ export const DEFAULT_USER_PROFILE = {
   handle: "sambuilds",
   email: "sambuilds@gmail.com",
   avatarId: "futa-hoodie",
-  // `null` for a brand-new user who signed in with Google (no upfront onboarding).
-  // Once captured via the delayed popup or /profile, set to campus slug (e.g. "futa").
   campusSlug: null,
-  customCampusRequest: null, // populated if student submits an unlisted university
+  customCampusRequest: null,
   publicProfile: true,
   notifications: {
     upvotes: true,
     approvals: true,
     weeklyDigest: false,
   },
+  submittedCount: 3,
+  upvotedCount: 12,
+  upvotedProductSlugs: [],
+};
+
+let cachedAuthState = {
+  checked: false,
+  authenticated: false,
+  profile: null,
+  inflight: null,
 };
 
 function readStoredProfile() {
@@ -57,21 +62,99 @@ function readStoredProfile() {
   }
 }
 
+function broadcastProfile(nextProfile, authenticated) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(CHANGE_EVENT, {
+      detail: { profile: nextProfile, authenticated },
+    })
+  );
+}
+
 function writeStoredProfile(nextProfile) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextProfile));
-    window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: nextProfile }));
+    broadcastProfile(nextProfile, false);
   } catch {
     // Ignore storage quota / private mode errors
   }
 }
 
-export async function fetchUserProfile() {
-  return readStoredProfile();
+export async function fetchUserProfile({ force = false } = {}) {
+  if (typeof window === "undefined") return DEFAULT_USER_PROFILE;
+
+  if (!force && cachedAuthState.checked) {
+    return cachedAuthState.authenticated && cachedAuthState.profile
+      ? cachedAuthState.profile
+      : readStoredProfile();
+  }
+
+  if (!force && cachedAuthState.inflight) {
+    return cachedAuthState.inflight;
+  }
+
+  const req = (async () => {
+    try {
+      const res = await fetch("/api/me", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.authenticated && data?.profile) {
+          cachedAuthState = {
+            checked: true,
+            authenticated: true,
+            profile: data.profile,
+            inflight: null,
+          };
+          broadcastProfile(data.profile, true);
+          return data.profile;
+        }
+      }
+    } catch {
+      // Network or mock fallback
+    }
+
+    cachedAuthState = {
+      checked: true,
+      authenticated: false,
+      profile: null,
+      inflight: null,
+    };
+    return readStoredProfile();
+  })();
+
+  cachedAuthState.inflight = req;
+  return req;
 }
 
 export async function updateUserProfile(patch) {
+  if (!cachedAuthState.checked) {
+    await fetchUserProfile();
+  }
+
+  if (cachedAuthState.authenticated) {
+    const res = await fetch("/api/me", {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.profile) {
+        cachedAuthState.profile = data.profile;
+        broadcastProfile(data.profile, true);
+        return data.profile;
+      }
+    }
+  }
+
+  // Mock / guest fallback
   const current = readStoredProfile();
   const next = {
     ...current,
@@ -111,21 +194,34 @@ export function dismissCampusPromptForSession() {
 
 /**
  * React hook for reading and updating the current user's profile across
- * `CampusPromptModal`, `ProfileView`, and `TopBar`.
+ * `CampusPromptModal`, `ProfileView`, `TopBar`, and `UpvoteButton`.
  */
 export function useUserProfile() {
   const [profile, setProfile] = useState(DEFAULT_USER_PROFILE);
+  const [authenticated, setAuthenticated] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    setProfile(readStoredProfile());
-    setHydrated(true);
+    let active = true;
+
+    fetchUserProfile().then((loaded) => {
+      if (!active) return;
+      setProfile(loaded);
+      setAuthenticated(cachedAuthState.authenticated);
+      setHydrated(true);
+    });
 
     const onProfileChange = (e) => {
-      setProfile(e.detail || readStoredProfile());
+      if (e.detail?.profile) {
+        setProfile(e.detail.profile);
+        setAuthenticated(Boolean(e.detail.authenticated));
+      } else {
+        setProfile(readStoredProfile());
+      }
     };
+
     const onStorage = (e) => {
-      if (e.key === STORAGE_KEY) {
+      if (e.key === STORAGE_KEY && !cachedAuthState.authenticated) {
         setProfile(readStoredProfile());
       }
     };
@@ -133,6 +229,7 @@ export function useUserProfile() {
     window.addEventListener(CHANGE_EVENT, onProfileChange);
     window.addEventListener("storage", onStorage);
     return () => {
+      active = false;
       window.removeEventListener(CHANGE_EVENT, onProfileChange);
       window.removeEventListener("storage", onStorage);
     };
@@ -144,5 +241,5 @@ export function useUserProfile() {
     return next;
   }, []);
 
-  return { profile, hydrated, updateProfile: update };
+  return { profile, authenticated, hydrated, updateProfile: update };
 }

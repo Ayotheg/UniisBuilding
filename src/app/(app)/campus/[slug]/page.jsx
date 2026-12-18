@@ -11,13 +11,14 @@ import CampusHero from "@/components/campus/CampusHero";
 import CampusProductFeed from "@/components/campus/CampusProductFeed";
 import CampusEcosystem from "@/components/campus/CampusEcosystem";
 
-export function generateStaticParams() {
-  return getCampuses().map((campus) => ({ slug: campus.slug }));
+export async function generateStaticParams() {
+  const campuses = await getCampuses();
+  return campuses.map((campus) => ({ slug: campus.slug }));
 }
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const campus = getCampus(slug);
+  const campus = await getCampus(slug);
   if (!campus) {
     return { title: "Campus not found" };
   }
@@ -30,12 +31,14 @@ export async function generateMetadata({ params }) {
 
 export default async function CampusDetailPage({ params }) {
   const { slug } = await params;
-  const campus = getCampus(slug);
+  const campus = await getCampus(slug);
   if (!campus) notFound();
 
-  const products = getProductsByCampus(slug);
+  const [products, builders] = await Promise.all([
+    getProductsByCampus(slug),
+    getBuilders(slug),
+  ]);
   const categories = getCategories();
-  const builders = getBuilders(slug);
 
   const jsonLd = {
     "@context": "https://schema.org",

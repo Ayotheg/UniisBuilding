@@ -21,6 +21,7 @@ import IllustratedAvatar, {
 } from "@/components/ui/IllustratedAvatar";
 import { CAMPUSES } from "@/data/campuses";
 import { useUserProfile } from "@/lib/userProfileStore";
+import { signOutUser } from "@/lib/authClient";
 
 function ToggleSwitch({ checked, onChange, label }) {
   return (
@@ -44,7 +45,7 @@ function ToggleSwitch({ checked, onChange, label }) {
 }
 
 export default function ProfileView() {
-  const { profile, updateProfile } = useUserProfile();
+  const { profile, authenticated, updateProfile } = useUserProfile();
 
   const [notifPanelOpen, setNotifPanelOpen] = useState(false);
   const [editSheetOpen, setEditSheetOpen] = useState(false);
@@ -107,7 +108,16 @@ export default function ProfileView() {
 
         <button
           type="button"
-          onClick={() => setSignedOutBanner(true)}
+          onClick={async () => {
+            if (!authenticated) {
+              setSignedOutBanner(true);
+              return;
+            }
+            const res = await signOutUser("/");
+            if (!res.signedOut) {
+              setSignedOutBanner(true);
+            }
+          }}
           aria-label="Sign out"
           title="Sign out"
           className="flex h-10 w-10 items-center justify-center rounded-xl text-[#C83E4D] transition-colors duration-150 hover:bg-[#C83E4D]/10 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
@@ -248,7 +258,7 @@ export default function ProfileView() {
               </span>
               <span className="flex items-center gap-2">
                 <span className="rounded-full bg-[#EFEFF2] px-2 py-0.5 font-numbers tabular-nums text-[12px] font-semibold text-[#3F4450]">
-                  3
+                  {profile.submittedCount ?? 0}
                 </span>
                 <CaretRight
                   size={16}
@@ -271,7 +281,7 @@ export default function ProfileView() {
               </span>
               <span className="flex items-center gap-2">
                 <span className="rounded-full bg-[#EFEFF2] px-2 py-0.5 font-numbers tabular-nums text-[12px] font-semibold text-[#3F4450]">
-                  12
+                  {profile.upvotedCount ?? 0}
                 </span>
                 <CaretRight
                   size={16}

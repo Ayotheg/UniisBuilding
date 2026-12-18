@@ -16,11 +16,13 @@ export const metadata = {
     "Explore top student-built products, campus leaderboards, and builder stories across universities.",
 };
 
-export default function DiscoverPage() {
-  const stories = getStories();
-  const campuses = getCampuses();
-  const products = getProducts();
-  const builders = getBuilders();
+export default async function DiscoverPage() {
+  const [stories, campuses, products, builders] = await Promise.all([
+    getStories(),
+    getCampuses(),
+    getProducts(),
+    getBuilders(),
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-12 px-4 py-8 sm:px-6 md:space-y-16 md:py-12 lg:px-8">
