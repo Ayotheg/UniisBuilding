@@ -11,6 +11,10 @@ import {
   CheckCircle,
   WarningCircle,
   LockKey,
+  Article,
+  SlidersHorizontal,
+  CaretDown,
+  X,
 } from "@phosphor-icons/react";
 import TiptapStoryEditor, {
   computeReadTime,
@@ -46,6 +50,10 @@ export default function ChiefEditorStudio({
   const [stories, setStories] = useState([]);
   const [mode, setMode] = useState("loading"); // "loading" | "supabase" | "mock" | "unauthorized" | "forbidden"
   const [authErrorMsg, setAuthErrorMsg] = useState("");
+
+  // Mobile-specific drawers so the phone writing screen stays clean & immediate
+  const [mobileStoriesDrawerOpen, setMobileStoriesDrawerOpen] = useState(false);
+  const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
 
   // Active Story Form State (1:1 with Backend `POST /api/admin/stories`)
   const [storyKey, setStoryKey] = useState("new-0");
@@ -121,6 +129,7 @@ export default function ChiefEditorStudio({
     setContentMd("");
     setFeedback(null);
     setStoryKey(`new-${Date.now()}`);
+    setMobileStoriesDrawerOpen(false);
   };
 
   const selectExistingStory = (item) => {
@@ -137,6 +146,7 @@ export default function ChiefEditorStudio({
     setContentMd(item.content_md || "");
     setFeedback(null);
     setStoryKey(`story-${item.slug}`);
+    setMobileStoriesDrawerOpen(false);
   };
 
   const handleTitleChange = (nextTitle) => {
@@ -150,9 +160,10 @@ export default function ChiefEditorStudio({
     setFeedback(null);
     const finalSlug = slugify(slug || title || quote);
     if (!finalSlug || !quote.trim() || !builderHandle.trim() || !campusSlug) {
+      setMobileDetailsOpen(true);
       setFeedback({
         type: "err",
-        text: "Headline/slug, spotlight pull-quote, campus, and builder handle are required.",
+        text: "Headline, spotlight quote, campus, and builder handle are required.",
       });
       return;
     }
@@ -184,7 +195,7 @@ export default function ChiefEditorStudio({
         type: "ok",
         text:
           targetStatus === "published"
-            ? "Story published — now live on Discover and /stories/" + finalSlug
+            ? `Published — live on Discover and /stories/${finalSlug}`
             : "Draft saved.",
       });
     } catch (err) {
@@ -242,42 +253,66 @@ export default function ChiefEditorStudio({
   }
 
   const activeCampusObj = campuses.find((c) => c.slug === campusSlug);
+  const activeProductObj = products.find((p) => p.slug === productSlug);
 
   return (
-    <div className="min-h-screen bg-[#F7F7F8] text-[#0B0C0E] pb-20">
-      {/* Top Studio Action Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#E8E8EC] bg-white/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+    <div className="min-h-screen bg-[#F7F7F8] text-[#0B0C0E] pb-16">
+      {/* Un-cramped Mobile & Desktop Top Action Bar */}
+      <header className="sticky top-0 z-30 h-14 border-b border-[#E8E8EC] bg-white/92 backdrop-blur-xl">
+        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+          {/* Left: Back + Brand/Studio + Mobile Stories Drawer Button */}
+          <div className="flex min-w-0 items-center gap-2">
             <Link
               href="/discover"
               aria-label="Back to Discover"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#525866] hover:bg-[#EFEFF2] hover:text-[#0B0C0E]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#525866] hover:bg-[#EFEFF2] hover:text-[#0B0C0E]"
             >
-              <ArrowLeft size={17} weight="regular" />
+              <ArrowLeft size={18} weight="regular" />
             </Link>
-            <span className="font-title text-[16px] font-bold tracking-[-0.02em] text-[#0B0C0E]">
+
+            <span className="hidden sm:inline font-title text-[16px] font-bold tracking-[-0.02em] text-[#0B0C0E]">
               UniBuilds.
             </span>
-            <span className="rounded-full bg-[#EFEFF2] px-2.5 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#525866]">
+
+            <span className="hidden sm:inline-flex rounded-full bg-[#EFEFF2] px-2.5 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#525866]">
               Editorial Studio
             </span>
-            {mode === "mock" && (
-              <span className="hidden sm:inline-flex rounded-full bg-[#1D4ED8]/10 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-[#1D4ED8]">
-                Local Preview
+
+            {/* Mobile-only compact Stories Drawer Pill (replaces giant top list on phones!) */}
+            <button
+              type="button"
+              onClick={() => setMobileStoriesDrawerOpen(true)}
+              className="card-ring inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-2.5 text-[12.5px] font-medium text-[#0B0C0E] lg:hidden cursor-pointer"
+            >
+              <Article size={15} weight="duotone" className="text-[#525866]" />
+              <span>Stories</span>
+              <span className="rounded-full bg-[#EFEFF2] px-1.5 py-0.2 font-numbers tabular-nums text-[11px] font-semibold text-[#525866]">
+                {stories.length}
               </span>
-            )}
+            </button>
+
+            <button
+              type="button"
+              onClick={startNewDraft}
+              aria-label="New story"
+              title="New story"
+              className="card-ring inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#0B0C0E] lg:hidden cursor-pointer"
+            >
+              <Plus size={15} weight="bold" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Right: Live View + Save Draft (icon-only on phones, labeled on sm+) + Publish */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {!isNew && slug && status === "published" && (
               <Link
                 href={`/stories/${slug}`}
                 target="_blank"
-                className="hidden sm:inline-flex h-9 items-center gap-1 rounded-xl px-3 text-[13px] font-medium text-[#525866] hover:bg-[#EFEFF2] hover:text-[#0B0C0E]"
+                aria-label="View published story"
+                className="inline-flex h-9 w-9 sm:w-auto items-center justify-center gap-1 rounded-xl sm:px-3 text-[13px] font-medium text-[#525866] hover:bg-[#EFEFF2] hover:text-[#0B0C0E]"
               >
-                <span>View live</span>
-                <ArrowUpRight size={14} weight="regular" />
+                <span className="hidden sm:inline">View</span>
+                <ArrowUpRight size={15} weight="regular" />
               </Link>
             )}
 
@@ -285,10 +320,12 @@ export default function ChiefEditorStudio({
               type="button"
               disabled={Boolean(savingAction)}
               onClick={() => handleSave("draft")}
-              className="card-ring inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-3.5 text-[13px] font-medium text-[#0B0C0E] transition-colors duration-150 hover:bg-[#FAFAFC] disabled:opacity-50 cursor-pointer"
+              aria-label="Save draft"
+              title="Save draft"
+              className="card-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-white px-2.5 sm:px-3.5 text-[13px] font-medium text-[#0B0C0E] transition-colors duration-150 hover:bg-[#FAFAFC] disabled:opacity-50 cursor-pointer"
             >
-              <FloppyDisk size={15} weight="regular" />
-              <span>
+              <FloppyDisk size={16} weight="regular" />
+              <span className="hidden sm:inline">
                 {savingAction === "draft" ? "Saving…" : "Save draft"}
               </span>
             </button>
@@ -297,9 +334,9 @@ export default function ChiefEditorStudio({
               type="button"
               disabled={Boolean(savingAction)}
               onClick={() => handleSave("published")}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-4 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] disabled:opacity-50 cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-3.5 sm:px-4 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] disabled:opacity-50 cursor-pointer"
             >
-              <PaperPlaneTilt size={15} weight="fill" />
+              <PaperPlaneTilt size={14} weight="fill" />
               <span>
                 {savingAction === "published" ? "Publishing…" : "Publish"}
               </span>
@@ -308,27 +345,35 @@ export default function ChiefEditorStudio({
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl px-3 pt-4 sm:px-6 sm:pt-6 lg:px-8">
         {feedback && (
           <div
-            className={`mb-5 flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-[13.5px] ${
+            className={`mb-4 flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-[13px] sm:text-[13.5px] ${
               feedback.type === "ok"
                 ? "border-[#059669]/25 bg-[#059669]/[0.07] text-[#065F46]"
                 : "border-[#C83E4D]/25 bg-[#C83E4D]/[0.07] text-[#9F1239]"
             }`}
           >
             {feedback.type === "ok" ? (
-              <CheckCircle size={18} weight="fill" className="shrink-0 text-[#059669]" />
+              <CheckCircle
+                size={18}
+                weight="fill"
+                className="mt-0.5 shrink-0 text-[#059669]"
+              />
             ) : (
-              <WarningCircle size={18} weight="fill" className="shrink-0 text-[#C83E4D]" />
+              <WarningCircle
+                size={18}
+                weight="fill"
+                className="mt-0.5 shrink-0 text-[#C83E4D]"
+              />
             )}
-            <span>{feedback.text}</span>
+            <span className="min-w-0 break-words">{feedback.text}</span>
           </div>
         )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left Rail: Stories & Drafts List */}
-          <aside className="lg:col-span-4 xl:col-span-3 space-y-3">
+          {/* Desktop Left Rail: Stories & Drafts List (hidden on mobile in favor of bottom drawer) */}
+          <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#8C93A3]">
                 Stories ({stories.length})
@@ -386,164 +431,202 @@ export default function ChiefEditorStudio({
             </div>
           </aside>
 
-          {/* Main Column: Metadata + Spotlight Card Preview + Tiptap Editor */}
-          <div className="lg:col-span-8 xl:col-span-9 space-y-5">
-            {/* Article Headline & Slug Card */}
-            <div className="card-ring rounded-3xl bg-white p-5 sm:p-6 space-y-4">
+          {/* Main Writing Column */}
+          <div className="lg:col-span-8 xl:col-span-9 space-y-4 sm:space-y-5">
+            {/* Headline + Spotlight Pull-Quote + Collapsible Story Settings */}
+            <div className="card-ring rounded-2xl sm:rounded-3xl bg-white p-4 sm:p-6 space-y-4">
+              {/* Headline (auto-wrapping textarea so long mobile titles never clip sideways!) */}
               <div className="space-y-2">
-                <input
-                  type="text"
-                  placeholder="Story headline (e.g. How Ayoola mapped every FUTA lecture hall…)"
+                <textarea
+                  rows={2}
+                  placeholder="Story headline…"
                   value={title}
                   onChange={(e) => handleTitleChange(e.target.value)}
-                  className="w-full bg-transparent font-title text-[22px] sm:text-[28px] font-bold tracking-[-0.03em] text-[#0B0C0E] placeholder:text-[#C4C9D4] focus:outline-none"
+                  className="w-full resize-none bg-transparent font-title text-[21px] sm:text-[28px] font-bold leading-tight tracking-[-0.03em] text-[#0B0C0E] placeholder:text-[#C4C9D4] focus:outline-none"
                 />
 
-                <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#8C93A3]">
-                  <span className="font-mono">/stories/</span>
-                  <input
-                    type="text"
-                    placeholder="story-url-slug"
-                    value={slug}
-                    onChange={(e) => {
-                      setSlugTouched(true);
-                      setSlug(slugify(e.target.value));
-                    }}
-                    className="min-w-[180px] flex-1 rounded-lg border border-transparent bg-[#F7F7F8] px-2 py-0.5 font-mono text-[12px] text-[#3F4450] focus:border-[#E2E4E9] focus:bg-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Spotlight Pull-Quote + Live Mini Preview */}
-              <div className="grid grid-cols-1 gap-4 border-t border-[#F0F1F4] pt-4 md:grid-cols-12">
-                <div className="md:col-span-7 space-y-2">
+                {/* Spotlight Quote (16px on mobile prevents iOS Safari auto-zoom) */}
+                <div className="space-y-1.5 pt-1">
                   <label className="block font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#8C93A3]">
-                    Discover Spotlight Quote (shown in top carousel) *
+                    Discover Spotlight Quote *
                   </label>
                   <textarea
                     rows={2}
                     maxLength={140}
-                    placeholder="e.g. Built Maps By FUTA so freshers never miss a 7am lab."
+                    placeholder="Short punchy quote shown on the Discover carousel…"
                     value={quote}
                     onChange={(e) => setQuote(e.target.value)}
-                    className="w-full resize-none rounded-xl border border-[#E2E4E9] bg-white p-3 text-[14px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                    className="w-full resize-none rounded-xl border border-[#E2E4E9] bg-[#FAFAFC] p-3 text-[16px] sm:text-[14px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:bg-white focus:outline-none"
                   />
-
-                  {/* Portrait Swatch Picker */}
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8C93A3]">
-                      Card tone:
-                    </span>
-                    {PORTRAIT_SWATCHES.map((sw) => (
-                      <button
-                        key={sw.hex}
-                        type="button"
-                        title={sw.label}
-                        aria-label={sw.label}
-                        onClick={() => setPortraitBg(sw.hex)}
-                        className={`h-5 w-5 rounded-full transition-transform cursor-pointer ${
-                          portraitBg === sw.hex
-                            ? "ring-2 ring-[#0B0C0E] ring-offset-2 scale-110"
-                            : "opacity-75 hover:opacity-100"
-                        }`}
-                        style={{ backgroundColor: sw.hex }}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Mini Live Discover Card Preview */}
-                <div className="md:col-span-5">
-                  <div className="relative flex h-[116px] flex-col justify-between overflow-hidden rounded-2xl bg-[#111214] p-3.5 text-white">
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none select-none font-glyph font-extrabold leading-none text-white/[0.06] absolute right-2 -bottom-2 text-[58px]"
-                    >
-                      {activeCampusObj?.short || "UNI"}
-                    </span>
-                    <p className="line-clamp-2 font-title text-[13.5px] font-bold leading-snug text-white">
-                      “{quote || "Your spotlight quote previews here…" }”
-                    </p>
-                    <div className="flex items-center justify-between text-[11px] text-white/65">
-                      <span>
-                        @{builderHandle || "builder"} ·{" "}
-                        {activeCampusObj?.short || "CAMPUS"}
-                      </span>
-                      <span
-                        className="h-5 w-5 rounded-md ring-1 ring-white/20"
-                        style={{ backgroundColor: portraitBg }}
-                      />
-                    </div>
-                  </div>
                 </div>
               </div>
 
-              {/* Relational Links: Campus, Builder Handle, Featured Product */}
-              <div className="grid grid-cols-1 gap-3 border-t border-[#F0F1F4] pt-4 sm:grid-cols-3">
-                <label className="block space-y-1">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8C93A3]">
-                    Campus *
-                  </span>
-                  <select
-                    value={campusSlug}
-                    onChange={(e) => {
-                      const nextCampus = e.target.value;
-                      setCampusSlug(nextCampus);
-                      const firstProd = products.find(
-                        (p) => p.campusSlug === nextCampus
-                      );
-                      setProductSlug(firstProd?.slug || "");
-                    }}
-                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
-                  >
-                    {campuses.map((c) => (
-                      <option key={c.slug} value={c.slug}>
-                        {c.short} — {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8C93A3]">
-                    Builder Handle *
-                  </span>
-                  <input
-                    type="text"
-                    list="studio-builder-handles"
-                    placeholder="e.g. ayotheg"
-                    value={builderHandle}
-                    onChange={(e) =>
-                      setBuilderHandle(e.target.value.replace(/^@/, ""))
-                    }
-                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+              {/* Mobile Collapsible Toggle for Metadata & Card Preview (keeps phone writing clean!) */}
+              <button
+                type="button"
+                onClick={() => setMobileDetailsOpen((prev) => !prev)}
+                aria-expanded={mobileDetailsOpen}
+                className="flex w-full items-center justify-between gap-2 rounded-xl bg-[#F4F5F8] px-3 py-2.5 text-left text-[12.5px] font-medium text-[#3F4450] md:hidden cursor-pointer"
+              >
+                <span className="flex min-w-0 items-center gap-2 truncate">
+                  <SlidersHorizontal
+                    size={15}
+                    weight="bold"
+                    className="shrink-0 text-[#0B0C0E]"
                   />
-                  <datalist id="studio-builder-handles">
-                    {campusBuilders.map((b) => (
-                      <option key={b.handle} value={b.handle}>
-                        {b.name} (@{b.handle})
-                      </option>
-                    ))}
-                  </datalist>
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8C93A3]">
-                    Synced Product (Optional)
+                  <span className="truncate">
+                    {activeCampusObj?.short || "Campus"} · @
+                    {builderHandle || "builder"}
+                    {activeProductObj ? ` · ${activeProductObj.name}` : ""}
                   </span>
-                  <select
-                    value={productSlug}
-                    onChange={(e) => setProductSlug(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
-                  >
-                    <option value="">None</option>
-                    {campusProducts.map((p) => (
-                      <option key={p.slug} value={p.slug}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                </span>
+                <CaretDown
+                  size={14}
+                  weight="bold"
+                  className={`shrink-0 text-[#6B7280] transition-transform duration-150 ${
+                    mobileDetailsOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {/* Metadata Fields + Discover Card Preview (collapsible on mobile, always visible on md+) */}
+              <div
+                className={`space-y-4 border-t border-[#F0F1F4] pt-4 ${
+                  mobileDetailsOpen ? "block" : "hidden md:block"
+                }`}
+              >
+                {/* Campus, Builder Handle, Synced Product */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8C93A3]">
+                      Campus *
+                    </span>
+                    <select
+                      value={campusSlug}
+                      onChange={(e) => {
+                        const nextCampus = e.target.value;
+                        setCampusSlug(nextCampus);
+                        const firstProd = products.find(
+                          (p) => p.campusSlug === nextCampus
+                        );
+                        setProductSlug(firstProd?.slug || "");
+                      }}
+                      className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                    >
+                      {campuses.map((c) => (
+                        <option key={c.slug} value={c.slug}>
+                          {c.short} — {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8C93A3]">
+                      Builder Handle *
+                    </span>
+                    <input
+                      type="text"
+                      list="studio-builder-handles"
+                      placeholder="e.g. ayotheg"
+                      value={builderHandle}
+                      onChange={(e) =>
+                        setBuilderHandle(e.target.value.replace(/^@/, ""))
+                      }
+                      className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                    />
+                    <datalist id="studio-builder-handles">
+                      {campusBuilders.map((b) => (
+                        <option key={b.handle} value={b.handle}>
+                          {b.name} (@{b.handle})
+                        </option>
+                      ))}
+                    </datalist>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8C93A3]">
+                      Synced Product
+                    </span>
+                    <select
+                      value={productSlug}
+                      onChange={(e) => setProductSlug(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                    >
+                      <option value="">None</option>
+                      {campusProducts.map((p) => (
+                        <option key={p.slug} value={p.slug}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {/* URL Slug + Swatches + Mini Dark Card Preview */}
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-center">
+                  <div className="md:col-span-7 space-y-3">
+                    <div className="flex items-center gap-1.5 text-[12px] text-[#8C93A3]">
+                      <span className="shrink-0 font-mono">/stories/</span>
+                      <input
+                        type="text"
+                        placeholder="story-url-slug"
+                        value={slug}
+                        onChange={(e) => {
+                          setSlugTouched(true);
+                          setSlug(slugify(e.target.value));
+                        }}
+                        className="min-w-0 flex-1 rounded-lg border border-[#E8E8EC] bg-[#F7F7F8] px-2.5 py-1.5 font-mono text-[16px] sm:text-[12px] text-[#3F4450] focus:border-[#0B0C0E] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8C93A3]">
+                        Card tone:
+                      </span>
+                      {PORTRAIT_SWATCHES.map((sw) => (
+                        <button
+                          key={sw.hex}
+                          type="button"
+                          title={sw.label}
+                          aria-label={sw.label}
+                          onClick={() => setPortraitBg(sw.hex)}
+                          className={`h-6 w-6 rounded-full transition-transform cursor-pointer ${
+                            portraitBg === sw.hex
+                              ? "ring-2 ring-[#0B0C0E] ring-offset-2 scale-105"
+                              : "opacity-75 hover:opacity-100"
+                          }`}
+                          style={{ backgroundColor: sw.hex }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Mini Live Discover Card Preview */}
+                  <div className="md:col-span-5">
+                    <div className="relative flex h-[108px] flex-col justify-between overflow-hidden rounded-2xl bg-[#111214] p-3.5 text-white">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none select-none font-glyph font-extrabold leading-none text-white/[0.06] absolute right-2 -bottom-2 text-[54px]"
+                      >
+                        {activeCampusObj?.short || "UNI"}
+                      </span>
+                      <p className="line-clamp-2 font-title text-[13px] font-bold leading-snug text-white">
+                        “{quote || "Your spotlight quote previews here…"}”
+                      </p>
+                      <div className="flex items-center justify-between text-[11px] text-white/65">
+                        <span>
+                          @{builderHandle || "builder"} ·{" "}
+                          {activeCampusObj?.short || "CAMPUS"}
+                        </span>
+                        <span
+                          className="h-5 w-5 rounded-md ring-1 ring-white/20"
+                          style={{ backgroundColor: portraitBg }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -556,6 +639,85 @@ export default function ChiefEditorStudio({
           </div>
         </div>
       </div>
+
+      {/* Mobile Slide-Up Half-Sheet for Switching Drafts / Published Stories */}
+      {mobileStoriesDrawerOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/25 backdrop-blur-[1.5px] lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="All stories and drafts"
+          onClick={() => setMobileStoriesDrawerOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)",
+            }}
+            className="w-full max-w-lg max-h-[60vh] overflow-y-auto rounded-t-3xl bg-white px-4 pt-3.5 shadow-2xl"
+          >
+            <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-[#E2E4E9]" />
+            <div className="mb-3 flex items-center justify-between px-1">
+              <h2 className="font-title text-[17px] font-bold text-[#0B0C0E]">
+                Stories & Drafts ({stories.length})
+              </h2>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={startNewDraft}
+                  className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#0B0C0E] px-3 text-[12px] font-medium text-white cursor-pointer"
+                >
+                  <Plus size={12} weight="bold" />
+                  <span>New</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileStoriesDrawerOpen(false)}
+                  aria-label="Close stories drawer"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-[#6B7280] hover:bg-[#EFEFF2] cursor-pointer"
+                >
+                  <X size={17} weight="regular" />
+                </button>
+              </div>
+            </div>
+
+            <div className="divide-y divide-[#F0F1F4] overflow-hidden rounded-2xl border border-[#EFEFF2]">
+              {stories.map((item) => {
+                const selected = !isNew && item.slug === slug;
+                return (
+                  <button
+                    key={item.slug}
+                    type="button"
+                    onClick={() => selectExistingStory(item)}
+                    className={`flex w-full flex-col gap-1 px-3.5 py-3 text-left ${
+                      selected ? "bg-[#F4F5F8]" : "bg-white"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-title text-[14px] font-bold text-[#0B0C0E]">
+                        {item.title || item.quote}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] uppercase ${
+                          item.status === "published"
+                            ? "bg-[#059669]/12 text-[#059669]"
+                            : "bg-[#EFEFF2] text-[#6B7280]"
+                        }`}
+                      >
+                        {item.status}
+                      </span>
+                    </div>
+                    <span className="truncate text-[12px] text-[#8C93A3]">
+                      {item.builders?.name || item.builders?.handle} ·{" "}
+                      {item.campuses?.short || ""}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

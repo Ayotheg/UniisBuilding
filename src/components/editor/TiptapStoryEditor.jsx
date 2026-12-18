@@ -25,7 +25,13 @@ import {
 } from "@phosphor-icons/react";
 import { uploadStoryImage } from "@/lib/storiesAdminClient";
 
-function ToolbarButton({ active = false, disabled = false, onClick, title, children }) {
+function ToolbarButton({
+  active = false,
+  disabled = false,
+  onClick,
+  title,
+  children,
+}) {
   return (
     <button
       type="button"
@@ -34,14 +40,23 @@ function ToolbarButton({ active = false, disabled = false, onClick, title, child
       title={title}
       aria-label={title}
       aria-pressed={active}
-      className={`flex h-8 w-8 items-center justify-center rounded-lg text-[13px] transition-colors duration-150 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[13px] transition-colors duration-150 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
         active
           ? "bg-[#0B0C0E] text-white"
-          : "text-[#3F4450] hover:bg-[#EFEFF2] hover:text-[#0B0C0E]"
+          : "text-[#3F4450] hover:bg-[#EFEFF2] active:bg-[#E5E7EB] hover:text-[#0B0C0E]"
       }`}
     >
       {children}
     </button>
+  );
+}
+
+function ToolbarDivider() {
+  return (
+    <span
+      className="mx-1 h-4 w-px shrink-0 bg-[#E8E8EC]"
+      aria-hidden="true"
+    />
   );
 }
 
@@ -154,166 +169,168 @@ export default function TiptapStoryEditor({
   };
 
   return (
-    <div className="card-ring overflow-hidden rounded-3xl bg-white">
-      {/* Sticky Formatting Toolbar */}
-      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEFF2] bg-white/95 px-3 py-2 backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-0.5">
-          <ToolbarButton
-            title="Section heading (H2)"
-            active={editor?.isActive("heading", { level: 2 })}
-            onClick={() =>
-              editor?.chain().focus().toggleHeading({ level: 2 }).run()
-            }
-          >
-            <TextHTwo size={17} weight="bold" />
-          </ToolbarButton>
-
-          <ToolbarButton
-            title="Subheading (H3)"
-            active={editor?.isActive("heading", { level: 3 })}
-            onClick={() =>
-              editor?.chain().focus().toggleHeading({ level: 3 }).run()
-            }
-          >
-            <TextHThree size={17} weight="bold" />
-          </ToolbarButton>
-
-          <span className="mx-1 h-4 w-px bg-[#E8E8EC]" aria-hidden="true" />
-
-          <ToolbarButton
-            title="Bold"
-            active={editor?.isActive("bold")}
-            onClick={() => editor?.chain().focus().toggleBold().run()}
-          >
-            <TextB size={16} weight="bold" />
-          </ToolbarButton>
-
-          <ToolbarButton
-            title="Italic"
-            active={editor?.isActive("italic")}
-            onClick={() => editor?.chain().focus().toggleItalic().run()}
-          >
-            <TextItalic size={16} weight="regular" />
-          </ToolbarButton>
-
-          <ToolbarButton
-            title="Underline"
-            active={editor?.isActive("underline")}
-            onClick={() => editor?.chain().focus().toggleUnderline().run()}
-          >
-            <TextUnderline size={16} weight="regular" />
-          </ToolbarButton>
-
-          <span className="mx-1 h-4 w-px bg-[#E8E8EC]" aria-hidden="true" />
-
-          <ToolbarButton
-            title="Dark editorial pull-quote"
-            active={editor?.isActive("blockquote")}
-            onClick={() => editor?.chain().focus().toggleBlockquote().run()}
-          >
-            <Quotes size={17} weight="fill" />
-          </ToolbarButton>
-
-          <ToolbarButton
-            title="Bullet list"
-            active={editor?.isActive("bulletList")}
-            onClick={() => editor?.chain().focus().toggleBulletList().run()}
-          >
-            <ListBullets size={17} weight="regular" />
-          </ToolbarButton>
-
-          <ToolbarButton
-            title="Numbered list"
-            active={editor?.isActive("orderedList")}
-            onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-          >
-            <ListNumbers size={17} weight="regular" />
-          </ToolbarButton>
-
-          <ToolbarButton
-            title="Divider line"
-            onClick={() => editor?.chain().focus().setHorizontalRule().run()}
-          >
-            <Minus size={16} weight="regular" />
-          </ToolbarButton>
-
-          <span className="mx-1 h-4 w-px bg-[#E8E8EC]" aria-hidden="true" />
-
-          <ToolbarButton
-            title="Add or edit link"
-            active={editor?.isActive("link") || linkBarOpen}
-            onClick={openLinkEditor}
-          >
-            <LinkSimple size={16} weight="regular" />
-          </ToolbarButton>
-
-          {editor?.isActive("link") && (
+    <div className="card-ring overflow-hidden rounded-2xl sm:rounded-3xl bg-white">
+      {/* Single-Row Scrollable Formatting Ribbon (never wraps or scrambles on mobile!) */}
+      <div className="sticky top-14 z-20 border-b border-[#EFEFF2] bg-white/95 backdrop-blur-md">
+        <div className="no-scrollbar flex items-center justify-between gap-2 overflow-x-auto px-2.5 py-2 sm:px-3.5">
+          <div className="flex items-center gap-0.5 shrink-0">
             <ToolbarButton
-              title="Remove link"
-              onClick={() => editor?.chain().focus().unsetLink().run()}
+              title="Section heading (H2)"
+              active={editor?.isActive("heading", { level: 2 })}
+              onClick={() =>
+                editor?.chain().focus().toggleHeading({ level: 2 }).run()
+              }
             >
-              <LinkBreak size={16} weight="regular" />
+              <TextHTwo size={18} weight="bold" />
             </ToolbarButton>
-          )}
 
-          <ToolbarButton
-            title={uploadingImage ? "Uploading image…" : "Insert image"}
-            disabled={uploadingImage}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <ImageSquare size={17} weight="regular" />
-          </ToolbarButton>
+            <ToolbarButton
+              title="Subheading (H3)"
+              active={editor?.isActive("heading", { level: 3 })}
+              onClick={() =>
+                editor?.chain().focus().toggleHeading({ level: 3 }).run()
+              }
+            >
+              <TextHThree size={18} weight="bold" />
+            </ToolbarButton>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/svg+xml,image/avif"
-            onChange={handleImagePicked}
-            className="hidden"
-          />
+            <ToolbarDivider />
 
-          <span className="mx-1 h-4 w-px bg-[#E8E8EC]" aria-hidden="true" />
+            <ToolbarButton
+              title="Bold"
+              active={editor?.isActive("bold")}
+              onClick={() => editor?.chain().focus().toggleBold().run()}
+            >
+              <TextB size={17} weight="bold" />
+            </ToolbarButton>
 
-          <ToolbarButton
-            title="Undo"
-            disabled={!editor?.can().undo()}
-            onClick={() => editor?.chain().focus().undo().run()}
-          >
-            <ArrowCounterClockwise size={15} weight="regular" />
-          </ToolbarButton>
+            <ToolbarButton
+              title="Italic"
+              active={editor?.isActive("italic")}
+              onClick={() => editor?.chain().focus().toggleItalic().run()}
+            >
+              <TextItalic size={17} weight="regular" />
+            </ToolbarButton>
 
-          <ToolbarButton
-            title="Redo"
-            disabled={!editor?.can().redo()}
-            onClick={() => editor?.chain().focus().redo().run()}
-          >
-            <ArrowClockwise size={15} weight="regular" />
-          </ToolbarButton>
-        </div>
+            <ToolbarButton
+              title="Underline"
+              active={editor?.isActive("underline")}
+              onClick={() => editor?.chain().focus().toggleUnderline().run()}
+            >
+              <TextUnderline size={17} weight="regular" />
+            </ToolbarButton>
 
-        {/* Live word count & read time */}
-        <div className="font-mono tabular-nums text-[11px] text-[#8C93A3] pr-1">
-          {uploadingImage ? "Uploading image…" : `${words} words · ${readTime}`}
+            <ToolbarDivider />
+
+            <ToolbarButton
+              title="Dark editorial pull-quote"
+              active={editor?.isActive("blockquote")}
+              onClick={() => editor?.chain().focus().toggleBlockquote().run()}
+            >
+              <Quotes size={17} weight="fill" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              title="Bullet list"
+              active={editor?.isActive("bulletList")}
+              onClick={() => editor?.chain().focus().toggleBulletList().run()}
+            >
+              <ListBullets size={18} weight="regular" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              title="Numbered list"
+              active={editor?.isActive("orderedList")}
+              onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+            >
+              <ListNumbers size={18} weight="regular" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              title="Divider line"
+              onClick={() => editor?.chain().focus().setHorizontalRule().run()}
+            >
+              <Minus size={17} weight="regular" />
+            </ToolbarButton>
+
+            <ToolbarDivider />
+
+            <ToolbarButton
+              title="Add or edit link"
+              active={editor?.isActive("link") || linkBarOpen}
+              onClick={openLinkEditor}
+            >
+              <LinkSimple size={17} weight="regular" />
+            </ToolbarButton>
+
+            {editor?.isActive("link") && (
+              <ToolbarButton
+                title="Remove link"
+                onClick={() => editor?.chain().focus().unsetLink().run()}
+              >
+                <LinkBreak size={17} weight="regular" />
+              </ToolbarButton>
+            )}
+
+            <ToolbarButton
+              title={uploadingImage ? "Uploading image…" : "Insert image"}
+              disabled={uploadingImage}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <ImageSquare size={18} weight="regular" />
+            </ToolbarButton>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml,image/avif"
+              onChange={handleImagePicked}
+              className="hidden"
+            />
+
+            <ToolbarDivider />
+
+            <ToolbarButton
+              title="Undo"
+              disabled={!editor?.can().undo()}
+              onClick={() => editor?.chain().focus().undo().run()}
+            >
+              <ArrowCounterClockwise size={16} weight="regular" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              title="Redo"
+              disabled={!editor?.can().redo()}
+              onClick={() => editor?.chain().focus().redo().run()}
+            >
+              <ArrowClockwise size={16} weight="regular" />
+            </ToolbarButton>
+          </div>
+
+          {/* Desktop word count (moved to footer on mobile so toolbar never crowds) */}
+          <div className="hidden md:block shrink-0 font-mono tabular-nums text-[11px] text-[#8C93A3] pr-1">
+            {uploadingImage ? "Uploading image…" : `${words} words · ${readTime}`}
+          </div>
         </div>
       </div>
 
-      {/* Inline Link Input Bar (no browser window.prompt) */}
+      {/* Inline Link Input Bar (16px font on mobile prevents iOS Safari auto-zoom) */}
       {linkBarOpen && (
         <form
           onSubmit={applyLink}
-          className="flex items-center gap-2 border-b border-[#EFEFF2] bg-[#FAFAFC] px-4 py-2"
+          className="flex items-center gap-2 border-b border-[#EFEFF2] bg-[#FAFAFC] px-3 py-2 sm:px-4"
         >
           <input
-            type="text"
+            type="url"
             autoFocus
-            placeholder="Paste URL (e.g. https://mapsbyfuta.com)"
+            placeholder="https://mapsbyfuta.com"
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
-            className="h-8 flex-1 rounded-lg border border-[#E2E4E9] bg-white px-2.5 text-[13px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+            className="h-9 min-w-0 flex-1 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
           />
           <button
             type="submit"
-            className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#0B0C0E] px-3 text-[12.5px] font-medium text-white cursor-pointer"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[#0B0C0E] px-3 text-[12.5px] font-medium text-white cursor-pointer"
           >
             <Check size={13} weight="bold" />
             <span>Apply</span>
@@ -322,9 +339,9 @@ export default function TiptapStoryEditor({
             type="button"
             onClick={() => setLinkBarOpen(false)}
             aria-label="Cancel link"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#6B7280] hover:bg-[#EFEFF2] cursor-pointer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#6B7280] hover:bg-[#EFEFF2] cursor-pointer"
           >
-            <X size={14} weight="regular" />
+            <X size={15} weight="regular" />
           </button>
         </form>
       )}
@@ -343,8 +360,14 @@ export default function TiptapStoryEditor({
       )}
 
       {/* WYSIWYG Editorial Canvas */}
-      <div className="story-prose tiptap-canvas px-5 py-6 sm:px-8 sm:py-8">
+      <div className="story-prose tiptap-canvas px-4 py-5 sm:px-8 sm:py-8">
         <EditorContent editor={editor} />
+      </div>
+
+      {/* Mobile Bottom Status Footer (clean word count + read time out of toolbar's way) */}
+      <div className="flex items-center justify-between border-t border-[#F2F3F6] bg-[#FAFAFC] px-4 py-2 font-mono tabular-nums text-[11px] text-[#8C93A3] md:hidden">
+        <span>{uploadingImage ? "Uploading image…" : `${words} words`}</span>
+        <span>{readTime}</span>
       </div>
     </div>
   );

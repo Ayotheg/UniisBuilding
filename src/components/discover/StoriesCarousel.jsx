@@ -2,14 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CaretLeft, CaretRight, ArrowUpRight } from "@phosphor-icons/react";
+import {
+  CaretLeft,
+  CaretRight,
+  ArrowUpRight,
+  PencilSimpleLine,
+} from "@phosphor-icons/react";
 import LogoTile from "@/components/ui/LogoTile";
 import UpvoteButton from "@/components/ui/UpvoteButton";
 import Pill from "@/components/ui/Pill";
+import { useUserProfile } from "@/lib/userProfileStore";
 
 const STORY_DURATION_MS = 5000;
 
 export default function StoriesCarousel({ stories = [] }) {
+  const { profile } = useUserProfile();
+  const canEditStories =
+    profile?.role === "editor" || profile?.role === "admin";
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef(null);
@@ -68,7 +77,16 @@ export default function StoriesCarousel({ stories = [] }) {
           </Link>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
+          {canEditStories && (
+            <Link
+              href="/admin/stories"
+              className="mr-1 inline-flex h-7 items-center gap-1 rounded-lg bg-[#0B0C0E] px-2.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026]"
+            >
+              <PencilSimpleLine size={13} weight="bold" />
+              <span>Write</span>
+            </Link>
+          )}
           <button
             type="button"
             onClick={goPrev}

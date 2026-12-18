@@ -203,6 +203,33 @@ export default function ProfileView() {
           />
         </button>
 
+        {/* Prominent Chief Editor / Admin Banner Card when role is editor or admin */}
+        {(profile.role === "editor" || profile.role === "admin") && (
+          <Link
+            href="/admin/stories"
+            className="group flex w-full items-center justify-between gap-3 rounded-2xl bg-[#111214] p-4 text-white transition-transform duration-150 hover:-translate-y-0.5"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-white">
+                <PencilLine size={20} weight="duotone" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-title text-[15px] font-bold tracking-[-0.015em] text-white">
+                  Open Editorial Studio
+                </p>
+                <p className="truncate text-[12px] text-white/65">
+                  Write or edit Top Builder Stories
+                </p>
+              </div>
+            </div>
+            <CaretRight
+              size={17}
+              weight="bold"
+              className="shrink-0 text-white/65 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-white"
+            />
+          </Link>
+        )}
+
         {/* Section 1: CAMPUS & ACTIVITY */}
         <section className="space-y-2.5">
           <h2 className="px-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#8C93A3]">
