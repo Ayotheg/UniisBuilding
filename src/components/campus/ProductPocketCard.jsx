@@ -135,6 +135,7 @@ export default function ProductPocketCard({ product }) {
           </span>
           <UpvoteButton
             initialCount={product.upvotes}
+            productSlug={product.slug}
             productName={product.name}
             compact
           />

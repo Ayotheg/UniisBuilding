@@ -214,6 +214,7 @@ export default function StoriesCarousel({ stories = [] }) {
               <UpvoteButton
                 key={featuredProduct.slug}
                 initialCount={featuredProduct.upvotes}
+                productSlug={featuredProduct.slug}
                 productName={featuredProduct.name}
                 compact
               />
