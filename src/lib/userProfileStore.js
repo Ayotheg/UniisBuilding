@@ -18,10 +18,10 @@ const SESSION_DISMISS_KEY = "unibuilds.campus_prompt_dismissed.session";
 const CHANGE_EVENT = "unibuilds:profile-updated";
 
 export const DEFAULT_USER_PROFILE = {
-  id: "mock-user-1",
-  name: "Samuel Adeyemi",
-  handle: "sambuilds",
-  email: "sambuilds@gmail.com",
+  id: null,
+  name: "Guest",
+  handle: "guest",
+  email: "",
   avatarId: "futa-hoodie",
   campusSlug: null,
   customCampusRequest: null,
@@ -31,8 +31,8 @@ export const DEFAULT_USER_PROFILE = {
     approvals: true,
     weeklyDigest: false,
   },
-  submittedCount: 3,
-  upvotedCount: 12,
+  submittedCount: 0,
+  upvotedCount: 0,
   upvotedProductSlugs: [],
 };
 
