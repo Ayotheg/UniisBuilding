@@ -66,14 +66,14 @@ export default function TopBar() {
           />
         </div>
 
-        {/* Right: Role-gated Admin/Editor icons + Submit CTA (desktop) + Avatar link to /profile */}
+        {/* Right: Desktop-only role-gated Admin/Editor & Submit icons + Avatar link to /profile */}
         <div className="flex items-center gap-2">
           {profile?.role === "admin" && (
             <Link
               href="/admin"
               aria-label="Admin moderation"
               title="Admin moderation"
-              className="group relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E8E8EC] bg-white text-[#0B0C0E] transition-colors duration-150 hover:bg-[#EFEFF2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+              className="group relative hidden md:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E8E8EC] bg-white text-[#0B0C0E] transition-colors duration-150 hover:bg-[#EFEFF2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
             >
               <ShieldCheck size={18} weight="duotone" />
               <span className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#0B0C0E] px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -87,9 +87,7 @@ export default function TopBar() {
               href="/admin/stories"
               aria-label="Editorial Studio"
               title="Editorial Studio"
-              className={`group relative items-center justify-center h-9 w-9 rounded-xl border border-[#E8E8EC] bg-white text-[#0B0C0E] transition-colors duration-150 hover:bg-[#EFEFF2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 ${
-                profile?.role === "admin" ? "hidden sm:inline-flex" : "inline-flex"
-              }`}
+              className="group relative hidden md:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E8E8EC] bg-white text-[#0B0C0E] transition-colors duration-150 hover:bg-[#EFEFF2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
             >
               <PencilLine size={18} weight="duotone" />
               <span className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#0B0C0E] px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">

@@ -29,6 +29,7 @@ import {
 import { signInWithGoogle } from "@/lib/authClient";
 import { useUserProfile } from "@/lib/userProfileStore";
 import SegmentedNav from "@/components/shell/SegmentedNav";
+import BackButton from "@/components/ui/BackButton";
 
 const SUBMIT_TYPE_TABS = [
   { key: "product", label: "Product" },
@@ -375,13 +376,7 @@ export default function SubmitProductForm({
     <div className="mx-auto max-w-xl px-4 py-6 sm:px-6 sm:py-10 lg:max-w-5xl lg:px-8">
       {/* Top Back + Title */}
       <div className="mb-6 space-y-2 lg:mb-8">
-        <Link
-          href="/discover"
-          className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-[13.5px] font-medium text-[#525866] transition-colors duration-150 hover:bg-[#EFEFF2] hover:text-[#0B0C0E]"
-        >
-          <ArrowLeft size={15} weight="regular" />
-          <span>Back to Discover</span>
-        </Link>
+        <BackButton fallbackHref="/discover" label="Back" />
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>

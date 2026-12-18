@@ -172,6 +172,14 @@ export async function getProducts() {
   return withFallback(fetchProducts, getMockProducts, "getProducts");
 }
 
+export async function getProductBySlug(slug) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  const products = await getProducts();
+  return products.find((p) => p.slug === slug) || null;
+}
+
 export async function getProductsByCampus(slug, category = null) {
   "use cache";
   cacheLife("minutes");

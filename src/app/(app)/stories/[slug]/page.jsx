@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
+import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { getStories, getStoryBySlug } from "@/lib/queries";
 import Avatar from "@/components/ui/Avatar";
+import BackButton from "@/components/ui/BackButton";
 import LogoTile from "@/components/ui/LogoTile";
 import UpvoteButton from "@/components/ui/UpvoteButton";
 import Pill from "@/components/ui/Pill";
@@ -74,44 +75,24 @@ export default async function StoryDetailPage({ params }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* Top Back Row */}
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <Link
-          href="/stories"
-          className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-[13.5px] font-medium text-[#525866] transition-colors duration-150 hover:bg-[#EFEFF2] hover:text-[#0B0C0E]"
-        >
-          <ArrowLeft size={16} weight="regular" />
-          <span>All stories</span>
-        </Link>
+      {/* Clean Top Row: Back + Campus Pill only */}
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <BackButton fallbackHref="/stories" label="Back" />
 
-        <div className="flex items-center gap-2.5">
-          <Link href={`/campus/${story.campusSlug}`}>
-            <Pill dotColor={story.campusColor}>{story.campusShort}</Pill>
-          </Link>
-          <span className="font-mono text-[11.5px] text-[#8C93A3]">
-            {story.readTime}
-          </span>
-          <span className="text-[#CBD0DC]" aria-hidden="true">
-            ·
-          </span>
-          <StoryViewCounter
-            slug={story.slug}
-            initialViews={story.views ?? 0}
-            track={true}
-            showLabel={true}
-          />
-        </div>
+        <Link href={`/campus/${story.campusSlug}`} className="shrink-0">
+          <Pill dotColor={story.campusColor}>{story.campusShort}</Pill>
+        </Link>
       </div>
 
       {/* Editorial Headline */}
       <header className="space-y-5">
-        <h1 className="font-title text-[28px] sm:text-[38px] font-bold leading-[1.12] tracking-[-0.03em] text-[#0B0C0E]">
+        <h1 className="font-title text-[26px] sm:text-[36px] font-bold leading-[1.14] tracking-[-0.03em] text-[#0B0C0E]">
           {story.title || `“${story.quote}”`}
         </h1>
 
-        {/* Builder Attribution Strip */}
+        {/* Builder Attribution + Read Time & Views */}
         <div className="flex items-center justify-between gap-3 border-y border-[#E8E8EC] py-3.5">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Avatar
               src={story.avatarUrl}
               name={story.authorFullName || story.author}
@@ -119,19 +100,24 @@ export default async function StoryDetailPage({ params }) {
               bg={story.portraitBg || "#181A1F"}
               size="md"
             />
-            <div>
-              <p className="font-title text-[15px] font-bold text-[#0B0C0E]">
+            <div className="min-w-0">
+              <p className="truncate font-title text-[15px] font-bold text-[#0B0C0E]">
                 {story.authorFullName || story.author}
               </p>
-              <p className="text-[12.5px] text-[#6B7280]">
-                Builder at{" "}
-                <Link
-                  href={`/campus/${story.campusSlug}`}
-                  className="font-medium text-[#0B0C0E] hover:underline"
-                >
-                  {story.campusShort}
-                </Link>
-              </p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-[#6B7280]">
+                <span className="whitespace-nowrap font-mono text-[11.5px] text-[#8C93A3]">
+                  {story.readTime}
+                </span>
+                <span className="text-[#CBD0DC]" aria-hidden="true">
+                  ·
+                </span>
+                <StoryViewCounter
+                  slug={story.slug}
+                  initialViews={story.views ?? 0}
+                  track={true}
+                  showLabel={true}
+                />
+              </div>
             </div>
           </div>
 
@@ -140,7 +126,7 @@ export default async function StoryDetailPage({ params }) {
               href={featuredProduct.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-3.5 text-[13px] font-medium text-white hover:bg-[#1E2026]"
+              className="hidden sm:inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-3.5 text-[13px] font-medium text-white hover:bg-[#1E2026]"
             >
               <span>Try {featuredProduct.name}</span>
               <ArrowUpRight size={14} weight="bold" />
@@ -182,15 +168,13 @@ export default async function StoryDetailPage({ params }) {
                 size="lg"
               />
               <div className="min-w-0">
-                <a
-                  href={featuredProduct.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  href={`/product/${featuredProduct.slug}`}
                   className="inline-flex items-center gap-1 font-title text-[17px] font-bold text-[#0B0C0E] hover:text-[#1D4ED8]"
                 >
                   <span>{featuredProduct.name}</span>
                   <ArrowUpRight size={15} weight="regular" />
-                </a>
+                </Link>
                 <p className="mt-0.5 line-clamp-1 text-[13.5px] text-[#6B7280]">
                   {featuredProduct.tagline}
                 </p>

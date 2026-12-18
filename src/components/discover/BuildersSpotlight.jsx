@@ -365,7 +365,7 @@ export default function BuildersSpotlight({ builders = [] }) {
                     className="flex items-center justify-between gap-2.5 px-3 py-2.5 transition-colors duration-150 hover:bg-[#FAFAFC]"
                   >
                     <Link
-                      href={`/campus/${prod.campusSlug || selected.campusSlug}`}
+                      href={`/product/${prod.slug}`}
                       className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
                     >
                       <LogoTile

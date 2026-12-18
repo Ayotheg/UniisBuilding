@@ -18,6 +18,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import Avatar from "@/components/ui/Avatar";
+import BackButton from "@/components/ui/BackButton";
 import { CAMPUSES } from "@/data/campuses";
 import { useUserProfile } from "@/lib/userProfileStore";
 import { signOutUser } from "@/lib/authClient";
@@ -90,13 +91,11 @@ export default function ProfileView() {
       {/* Header Row: Back + My Profile + Round Sign Out icon */}
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <Link
-            href="/discover"
-            aria-label="Back to Discover"
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-[#525866] transition-colors duration-150 hover:bg-[#EFEFF2] hover:text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-          >
-            <ArrowLeft size={19} weight="regular" />
-          </Link>
+          <BackButton
+            fallbackHref="/discover"
+            iconOnly
+            ariaLabel="Go back"
+          />
           <h1 className="font-title text-[26px] sm:text-[28px] font-bold tracking-[-0.03em] text-[#0B0C0E]">
             My Profile
           </h1>
@@ -466,32 +465,6 @@ export default function ProfileView() {
                 </div>
               )}
             </div>
-
-            {/* Chief Editor / Admin Studio Shortcut (shown for editor/admin roles or local preview) */}
-            {(!authenticated ||
-              profile.role === "editor" ||
-              profile.role === "admin") && (
-              <Link
-                href="/admin/stories"
-                className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
-              >
-                <span className="flex items-center gap-3">
-                  <PencilLine
-                    size={19}
-                    weight="regular"
-                    className="text-[#6B7280]"
-                  />
-                  <span className="text-[14.5px] font-medium text-[#0B0C0E]">
-                    Editorial Studio (Stories)
-                  </span>
-                </span>
-                <CaretRight
-                  size={16}
-                  weight="regular"
-                  className="text-[#9CA3AF] transition-transform duration-150 group-hover:translate-x-0.5"
-                />
-              </Link>
-            )}
 
             {/* Nominate a Builder */}
             <Link

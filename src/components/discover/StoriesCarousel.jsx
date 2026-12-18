@@ -6,7 +6,6 @@ import {
   CaretLeft,
   CaretRight,
   ArrowUpRight,
-  PencilSimpleLine,
 } from "@phosphor-icons/react";
 import LogoTile from "@/components/ui/LogoTile";
 import UpvoteButton from "@/components/ui/UpvoteButton";
@@ -18,8 +17,6 @@ const STORY_DURATION_MS = 5000;
 
 export default function StoriesCarousel({ stories = [] }) {
   const { profile, hydrated } = useUserProfile();
-  const canEditStories =
-    profile?.role === "editor" || profile?.role === "admin";
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [failedPortraitUrl, setFailedPortraitUrl] = useState(null);
@@ -98,15 +95,6 @@ export default function StoriesCarousel({ stories = [] }) {
         </div>
 
         <div className="flex items-center gap-1.5">
-          {canEditStories && (
-            <Link
-              href="/admin/stories"
-              className="mr-1 inline-flex h-7 items-center gap-1 rounded-lg bg-[#0B0C0E] px-2.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026]"
-            >
-              <PencilSimpleLine size={13} weight="bold" />
-              <span>Write</span>
-            </Link>
-          )}
           <button
             type="button"
             onClick={goPrev}
@@ -282,7 +270,7 @@ export default function StoriesCarousel({ stories = [] }) {
                     </span>
                   </div>
                   <Link
-                    href={`/campus/${featuredProduct.campusSlug}`}
+                    href={`/product/${featuredProduct.slug}`}
                     className="block truncate font-title text-[17px] font-bold tracking-[-0.02em] text-[#0B0C0E] hover:text-[#1D4ED8] transition-colors duration-150"
                   >
                     {featuredProduct.name}

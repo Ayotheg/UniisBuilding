@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "@/lib/icons";
 import { getLeaderboard } from "@/lib/queries";
 import SectionHeader from "@/components/ui/SectionHeader";
+import BackButton from "@/components/ui/BackButton";
 
 export const metadata = {
   title: "Campuses",
@@ -13,7 +14,9 @@ export default async function CampusesPage() {
   const campuses = await getLeaderboard("products");
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 md:py-12 lg:px-8">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 md:space-y-8 md:py-10 lg:px-8">
+      <BackButton fallbackHref="/discover" label="Back" />
+
       <SectionHeader
         title="Campuses"
         subtitle="Every university has its own directory of live student-built products"
