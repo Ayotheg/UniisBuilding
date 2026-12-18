@@ -9,8 +9,8 @@ export const metadata = {
     "Browse universities and discover live software, tools, and startups built by students on each campus.",
 };
 
-export default function CampusesPage() {
-  const campuses = getLeaderboard("products");
+export default async function CampusesPage() {
+  const campuses = await getLeaderboard("products");
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 md:py-12 lg:px-8">
