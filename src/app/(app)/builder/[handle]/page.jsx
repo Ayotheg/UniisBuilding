@@ -27,6 +27,7 @@ function normalizeExternalUrl(raw, prefix = "https://") {
 
 export async function generateStaticParams() {
   const builders = await getBuilders();
+  if (!builders.length) return [{ handle: "__placeholder__" }];
   return builders.map((b) => ({ handle: b.handle }));
 }
 

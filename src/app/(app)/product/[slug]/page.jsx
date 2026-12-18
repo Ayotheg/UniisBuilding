@@ -23,6 +23,7 @@ import UpvoteButton from "@/components/ui/UpvoteButton";
 
 export async function generateStaticParams() {
   const products = await getProducts();
+  if (!products.length) return [{ slug: "__placeholder__" }];
   return products.map((product) => ({ slug: product.slug }));
 }
 

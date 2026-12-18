@@ -24,6 +24,7 @@ function sanitizeStoryHtml(rawHtml = "") {
 
 export async function generateStaticParams() {
   const stories = await getStories();
+  if (!stories.length) return [{ slug: "__placeholder__" }];
   return stories.map((story) => ({ slug: story.slug }));
 }
 
