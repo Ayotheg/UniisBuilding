@@ -56,6 +56,7 @@ export default function ProductRow({ product, index }) {
       <div className="flex shrink-0 items-center gap-2.5">
         <UpvoteButton
           initialCount={product.upvotes}
+          productSlug={product.slug}
           productName={product.name}
         />
 
