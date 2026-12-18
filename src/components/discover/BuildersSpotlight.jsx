@@ -280,9 +280,12 @@ export default function BuildersSpotlight({ builders = [] }) {
 
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="truncate font-title text-[19px] font-bold tracking-[-0.02em] text-[#0B0C0E]">
+                    <Link
+                      href={`/builder/${selected.handle}`}
+                      className="truncate font-title text-[19px] font-bold tracking-[-0.02em] text-[#0B0C0E] hover:text-[#1D4ED8] transition-colors duration-150"
+                    >
                       {selected.name}
-                    </h3>
+                    </Link>
                     {isFromUsersCampus && (
                       <span className="inline-flex items-center rounded-full bg-[#1D4ED8]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
                         Your campus
@@ -336,10 +339,10 @@ export default function BuildersSpotlight({ builders = [] }) {
                 </Link>
 
                 <Link
-                  href={`/campus/${selected.campusSlug}`}
+                  href={`/builder/${selected.handle}`}
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-3.5 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
                 >
-                  <span>View {selected.campusShort}</span>
+                  <span>View profile</span>
                   <ArrowUpRight size={14} weight="bold" />
                 </Link>
               </div>

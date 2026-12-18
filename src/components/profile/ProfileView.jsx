@@ -57,12 +57,37 @@ export default function ProfileView() {
   const [draftCampusSlug, setDraftCampusSlug] = useState(
     profile.campusSlug || ""
   );
+  const [draftQuote, setDraftQuote] = useState(profile.quote || "");
+  const [draftXHandle, setDraftXHandle] = useState(profile.xHandle || "");
+  const [draftGithubHandle, setDraftGithubHandle] = useState(
+    profile.githubHandle || ""
+  );
+  const [draftLinkedinUrl, setDraftLinkedinUrl] = useState(
+    profile.linkedinUrl || ""
+  );
+  const [draftWebsiteUrl, setDraftWebsiteUrl] = useState(
+    profile.websiteUrl || ""
+  );
 
   useEffect(() => {
     setDraftName(profile.name);
     setDraftHandle(profile.handle);
     setDraftCampusSlug(profile.campusSlug || "");
-  }, [profile.name, profile.handle, profile.campusSlug]);
+    setDraftQuote(profile.quote || "");
+    setDraftXHandle(profile.xHandle || "");
+    setDraftGithubHandle(profile.githubHandle || "");
+    setDraftLinkedinUrl(profile.linkedinUrl || "");
+    setDraftWebsiteUrl(profile.websiteUrl || "");
+  }, [
+    profile.name,
+    profile.handle,
+    profile.campusSlug,
+    profile.quote,
+    profile.xHandle,
+    profile.githubHandle,
+    profile.linkedinUrl,
+    profile.websiteUrl,
+  ]);
 
   const activeCampus = profile.campusSlug
     ? CAMPUSES.find((c) => c.slug === profile.campusSlug) || null
@@ -82,6 +107,11 @@ export default function ProfileView() {
       handle: draftHandle.trim() || profile.handle,
       campusSlug: draftCampusSlug || null,
       customCampusRequest: draftCampusSlug ? null : profile.customCampusRequest,
+      quote: draftQuote.trim(),
+      xHandle: draftXHandle.trim(),
+      githubHandle: draftGithubHandle.trim(),
+      linkedinUrl: draftLinkedinUrl.trim(),
+      websiteUrl: draftWebsiteUrl.trim(),
     });
     setEditSheetOpen(false);
   };
@@ -294,7 +324,13 @@ export default function ProfileView() {
 
             {/* Submitted Products */}
             <Link
-              href={activeCampus ? `/campus/${activeCampus.slug}` : "/campuses"}
+              href={
+                profile.handle && profile.handle !== "guest"
+                  ? `/builder/${profile.handle}`
+                  : activeCampus
+                    ? `/campus/${activeCampus.slug}`
+                    : "/campuses"
+              }
               className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
             >
               <span className="flex items-center gap-3">
@@ -304,7 +340,7 @@ export default function ProfileView() {
                   className="text-[#6B7280]"
                 />
                 <span className="text-[14.5px] font-medium text-[#0B0C0E]">
-                  Submitted Products
+                  My Public Builder Page
                 </span>
               </span>
               <span className="flex items-center gap-2">
@@ -533,7 +569,7 @@ export default function ProfileView() {
           onClick={() => setEditSheetOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-xl sm:rounded-3xl"
+            className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 shadow-xl sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-5 flex items-center justify-between">
@@ -619,6 +655,74 @@ export default function ProfileView() {
                   ))}
                 </select>
               </label>
+
+              <label className="block space-y-1">
+                <span className="text-[12.5px] font-medium text-[#525866]">
+                  Short bio
+                </span>
+                <textarea
+                  rows={2}
+                  maxLength={200}
+                  placeholder="What do you build on campus?"
+                  value={draftQuote}
+                  onChange={(e) => setDraftQuote(e.target.value)}
+                  className="w-full resize-none rounded-xl border border-[#E2E4E9] bg-white p-2.5 text-[14px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <label className="block space-y-1">
+                  <span className="text-[12px] font-medium text-[#525866]">
+                    X / Twitter
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="@handle"
+                    value={draftXHandle}
+                    onChange={(e) => setDraftXHandle(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[12px] font-medium text-[#525866]">
+                    GitHub
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="username"
+                    value={draftGithubHandle}
+                    onChange={(e) => setDraftGithubHandle(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[12px] font-medium text-[#525866]">
+                    LinkedIn
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="in/username"
+                    value={draftLinkedinUrl}
+                    onChange={(e) => setDraftLinkedinUrl(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[12px] font-medium text-[#525866]">
+                    Website
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="https://..."
+                    value={draftWebsiteUrl}
+                    onChange={(e) => setDraftWebsiteUrl(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
+                  />
+                </label>
+              </div>
             </div>
 
             <div className="mt-6 flex justify-end gap-2">

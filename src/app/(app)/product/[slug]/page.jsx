@@ -208,45 +208,101 @@ export default async function ProductDetailPage({ params }) {
         </div>
       </section>
 
-      {/* Builder Attribution Card */}
-      <section className="card-ring rounded-3xl bg-white p-5 sm:p-6 space-y-3">
+      {/* Builder(s) Attribution Card — Primary Creator + Any Tagged Co-Builders */}
+      <section className="card-ring rounded-3xl bg-white p-5 sm:p-6 space-y-3.5">
         <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#8C93A3]">
-          Built by
+          {(product.collaborators?.length || 0) > 0 ? "Built by" : "Built by"}
         </h2>
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <Avatar
-              src={builder?.avatarUrl}
-              name={builder?.name || product.builderName || "Builder"}
-              initials={builder?.initials}
-              bg={builder?.avatarBg || "#181A1F"}
-              size="md"
-            />
-            <div className="min-w-0">
-              <p className="truncate font-title text-[16px] font-bold text-[#0B0C0E]">
-                {builder?.name || product.builderName || "Student Builder"}
-              </p>
-              <p className="truncate text-[13px] text-[#6B7280]">
-                {product.builderHandle ? (
-                  <span className="font-mono text-[12px] text-[#8C93A3]">
-                    @{product.builderHandle}
-                  </span>
-                ) : null}
-                {product.builderHandle && product.campusShort ? " · " : ""}
-                {product.campusShort}
-              </p>
-            </div>
+
+        <div className="divide-y divide-[#F0F1F4]">
+          {/* Primary Builder */}
+          <div className="flex items-center justify-between gap-3 pb-3 first:pt-0 last:pb-0">
+            <Link
+              href={
+                product.builderHandle
+                  ? `/builder/${product.builderHandle}`
+                  : `/campus/${product.campusSlug}`
+              }
+              className="group flex min-w-0 flex-1 items-center gap-3.5"
+            >
+              <Avatar
+                src={builder?.avatarUrl}
+                name={builder?.name || product.builderName || "Builder"}
+                initials={builder?.initials}
+                bg={builder?.avatarBg || "#181A1F"}
+                size="md"
+              />
+              <div className="min-w-0">
+                <p className="truncate font-title text-[16px] font-bold text-[#0B0C0E] group-hover:text-[#1D4ED8] transition-colors duration-150">
+                  {builder?.name || product.builderName || "Student Builder"}
+                </p>
+                <p className="truncate text-[13px] text-[#6B7280]">
+                  {product.builderHandle ? (
+                    <span className="font-mono text-[12px] text-[#8C93A3]">
+                      @{product.builderHandle}
+                    </span>
+                  ) : null}
+                  {product.builderHandle && product.campusShort ? " · " : ""}
+                  {product.campusShort}
+                </p>
+              </div>
+            </Link>
+
+            {product.builderHandle && (
+              <Link
+                href={`/builder/${product.builderHandle}`}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-[#F4F5F8] px-3 text-[12px] font-medium text-[#3F4450] transition-colors duration-150 hover:bg-[#EAECEF] hover:text-[#0B0C0E]"
+              >
+                <span>Profile</span>
+                <ArrowUpRight size={12} weight="bold" />
+              </Link>
+            )}
           </div>
 
-          {product.campusSlug && (
-            <Link
-              href={`/campus/${product.campusSlug}`}
-              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[#F4F5F8] px-3 text-[12.5px] font-medium text-[#3F4450] transition-colors duration-150 hover:bg-[#EAECEF] hover:text-[#0B0C0E]"
+          {/* Tagged Co-Builders (can be from any campus) */}
+          {(product.collaborators || []).map((collab) => (
+            <div
+              key={collab.handle}
+              className="flex items-center justify-between gap-3 py-3 last:pb-0"
             >
-              <span>View campus</span>
-              <ArrowUpRight size={13} weight="bold" />
-            </Link>
-          )}
+              <Link
+                href={`/builder/${collab.handle}`}
+                className="group flex min-w-0 flex-1 items-center gap-3.5"
+              >
+                <Avatar
+                  src={collab.avatarUrl}
+                  name={collab.name}
+                  initials={collab.initials}
+                  bg={collab.avatarBg}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="truncate font-title text-[15.5px] font-bold text-[#0B0C0E] group-hover:text-[#1D4ED8] transition-colors duration-150">
+                      {collab.name}
+                    </p>
+                    <span className="rounded-full bg-[#1D4ED8]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[#1D4ED8]">
+                      {collab.roleLabel || "Co-builder"}
+                    </span>
+                  </div>
+                  <p className="truncate text-[13px] text-[#6B7280]">
+                    <span className="font-mono text-[12px] text-[#8C93A3]">
+                      @{collab.handle}
+                    </span>
+                    {collab.campusShort ? ` · ${collab.campusShort}` : ""}
+                  </p>
+                </div>
+              </Link>
+
+              <Link
+                href={`/builder/${collab.handle}`}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-[#F4F5F8] px-3 text-[12px] font-medium text-[#3F4450] transition-colors duration-150 hover:bg-[#EAECEF] hover:text-[#0B0C0E]"
+              >
+                <span>Profile</span>
+                <ArrowUpRight size={12} weight="bold" />
+              </Link>
+            </div>
+          ))}
         </div>
 
         {builder?.quote && (

@@ -20,12 +20,16 @@ import {
   Wrench,
   UsersThree,
   Shapes,
+  UserPlus,
+  X,
 } from "@phosphor-icons/react";
 import {
   uploadProductLogo,
   submitProduct,
   submitCommunity,
+  searchRegisteredBuilders,
 } from "@/lib/submissionsClient";
+import Avatar from "@/components/ui/Avatar";
 import { signInWithGoogle } from "@/lib/authClient";
 import { useUserProfile } from "@/lib/userProfileStore";
 import SegmentedNav from "@/components/shell/SegmentedNav";
@@ -78,6 +82,12 @@ export default function SubmitProductForm({
   const [altTo, setAltTo] = useState("");
   const [description, setDescription] = useState("");
 
+  // Co-builder / collaborator tagging (registered users by @handle, any campus)
+  const [collaborators, setCollaborators] = useState([]);
+  const [collabQuery, setCollabQuery] = useState("");
+  const [collabResults, setCollabResults] = useState([]);
+  const [searchingCollab, setSearchingCollab] = useState(false);
+
   const [logoUrl, setLogoUrl] = useState("");
   const [logoPreview, setLogoPreview] = useState("");
   const [darkLogoWell, setDarkLogoWell] = useState(false);
@@ -98,6 +108,58 @@ export default function SubmitProductForm({
       setCampusSlug(profile.campusSlug);
     }
   }, [hydrated, profile?.campusSlug, queryCampus, queryNewCampus, campuses]);
+
+  // Live search registered builders by @handle or name across all campuses
+  useEffect(() => {
+    const cleaned = collabQuery.trim().replace(/^@/, "");
+    if (cleaned.length < 2) {
+      setCollabResults([]);
+      setSearchingCollab(false);
+      return;
+    }
+
+    let active = true;
+    setSearchingCollab(true);
+    const timer = setTimeout(async () => {
+      const results = await searchRegisteredBuilders(cleaned);
+      if (!active) return;
+      const ownHandle = (profile?.handle || "").toLowerCase();
+      const taken = new Set(collaborators.map((c) => c.handle.toLowerCase()));
+      setCollabResults(
+        results.filter(
+          (b) =>
+            b.handle.toLowerCase() !== ownHandle &&
+            !taken.has(b.handle.toLowerCase())
+        )
+      );
+      setSearchingCollab(false);
+    }, 220);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [collabQuery, collaborators, profile?.handle]);
+
+  const addCollaborator = (builder) => {
+    if (collaborators.length >= 4) return;
+    if (
+      collaborators.some(
+        (c) => c.handle.toLowerCase() === builder.handle.toLowerCase()
+      )
+    ) {
+      return;
+    }
+    setCollaborators((prev) => [...prev, builder]);
+    setCollabQuery("");
+    setCollabResults([]);
+  };
+
+  const removeCollaborator = (handle) => {
+    setCollaborators((prev) =>
+      prev.filter((c) => c.handle.toLowerCase() !== handle.toLowerCase())
+    );
+  };
 
   const handleLogoSelected = async (e) => {
     const file = e.target.files?.[0];
@@ -190,6 +252,7 @@ export default function SubmitProductForm({
         liveUrl: normalizedUrl,
         altTo: altTo.trim() || undefined,
         description: description.trim() || undefined,
+        collaboratorHandles: collaborators.map((c) => c.handle),
         logoUrl: logoUrl || undefined,
         darkLogoWell,
       });
@@ -271,6 +334,9 @@ export default function SubmitProductForm({
     setLiveUrl("");
     setAltTo("");
     setDescription("");
+    setCollaborators([]);
+    setCollabQuery("");
+    setCollabResults([]);
     setLogoUrl("");
     setLogoPreview("");
     setDarkLogoWell(false);
@@ -794,6 +860,121 @@ export default function SubmitProductForm({
               className="w-full resize-none rounded-xl border border-[#E2E4E9] bg-white p-3.5 text-[16px] sm:text-[14px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
             />
           </label>
+
+          {/* Tag Co-Builders / Collaborators (registered users across ANY campus) */}
+          <div className="space-y-2 border-t border-[#F0F1F4] pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#3F4450]">
+                <UserPlus size={15} weight="duotone" className="text-[#525866]" />
+                <span>
+                  Tag co-builders{" "}
+                  <span className="font-normal text-[#8C93A3]">(optional)</span>
+                </span>
+              </span>
+              <span className="font-mono text-[11px] text-[#8C93A3]">
+                {collaborators.length}/4
+              </span>
+            </div>
+
+            {collaborators.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {collaborators.map((c) => (
+                  <span
+                    key={c.handle}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E4E9] bg-[#F7F7F8] py-1 pr-2 pl-1.5 text-[12.5px] font-medium text-[#0B0C0E]"
+                  >
+                    <Avatar
+                      src={c.avatarUrl}
+                      name={c.name}
+                      initials={c.initials}
+                      bg={c.avatarBg}
+                      size="sm"
+                      className="!h-5 !w-5 !text-[9px]"
+                    />
+                    <span>@{c.handle}</span>
+                    {c.campusShort && (
+                      <span className="font-mono text-[10.5px] text-[#8C93A3]">
+                        · {c.campusShort}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeCollaborator(c.handle)}
+                      aria-label={`Remove @${c.handle}`}
+                      className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full text-[#8C93A3] hover:bg-[#E5E7EB] hover:text-[#0B0C0E] cursor-pointer"
+                    >
+                      <X size={10} weight="bold" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {collaborators.length < 4 && (
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Search registered @username (any school)..."
+                  value={collabQuery}
+                  onChange={(e) => setCollabQuery(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3.5 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                />
+
+                {collabQuery.trim().replace(/^@/, "").length >= 2 && (
+                  <div className="card-ring absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-2xl bg-white shadow-lg">
+                    {searchingCollab ? (
+                      <p className="px-3.5 py-2.5 text-[12.5px] text-[#8C93A3]">
+                        Searching registered builders…
+                      </p>
+                    ) : collabResults.length === 0 ? (
+                      <p className="px-3.5 py-2.5 text-[12.5px] text-[#8C93A3]">
+                        No registered builder found. Make sure they signed in
+                        and have a username.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-[#F0F1F4]">
+                        {collabResults.map((b) => (
+                          <button
+                            key={b.handle}
+                            type="button"
+                            onClick={() => addCollaborator(b)}
+                            className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors duration-150 hover:bg-[#FAFAFC] cursor-pointer"
+                          >
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <Avatar
+                                src={b.avatarUrl}
+                                name={b.name}
+                                initials={b.initials}
+                                bg={b.avatarBg}
+                                size="sm"
+                              />
+                              <span className="min-w-0">
+                                <span className="block truncate text-[13.5px] font-semibold text-[#0B0C0E]">
+                                  {b.name}
+                                </span>
+                                <span className="block truncate font-mono text-[11.5px] text-[#8C93A3]">
+                                  @{b.handle}
+                                  {b.campusShort ? ` · ${b.campusShort}` : ""}
+                                </span>
+                              </span>
+                            </span>
+                            <span className="shrink-0 rounded-lg bg-[#EFEFF2] px-2 py-1 text-[11.5px] font-medium text-[#0B0C0E]">
+                              + Tag
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <p className="text-[12px] text-[#8C93A3]">
+              Built this with a teammate? Tag their UniBuilds @username—even if
+              they attend another school—so it shows on both profiles.
+            </p>
+          </div>
         </div>
 
         {/* Submit CTA */}

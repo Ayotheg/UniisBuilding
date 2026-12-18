@@ -101,9 +101,18 @@ export default async function StoryDetailPage({ params }) {
               size="md"
             />
             <div className="min-w-0">
-              <p className="truncate font-title text-[15px] font-bold text-[#0B0C0E]">
-                {story.authorFullName || story.author}
-              </p>
+              {story.builderHandle ? (
+                <Link
+                  href={`/builder/${story.builderHandle}`}
+                  className="block truncate font-title text-[15px] font-bold text-[#0B0C0E] hover:text-[#1D4ED8] transition-colors duration-150"
+                >
+                  {story.authorFullName || story.author}
+                </Link>
+              ) : (
+                <p className="truncate font-title text-[15px] font-bold text-[#0B0C0E]">
+                  {story.authorFullName || story.author}
+                </p>
+              )}
               <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-[#6B7280]">
                 <span className="whitespace-nowrap font-mono text-[11.5px] text-[#8C93A3]">
                   {story.readTime}

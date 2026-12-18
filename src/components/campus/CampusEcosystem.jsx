@@ -72,7 +72,7 @@ export default function CampusEcosystem({ campus, builders = [] }) {
               return (
                 <Link
                   key={builder.handle}
-                  href="/discover#builders"
+                  href={`/builder/${builder.handle}`}
                   className="group flex items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
                 >
                   <div className="flex min-w-0 items-center gap-3">

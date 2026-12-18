@@ -37,6 +37,22 @@ export async function submitProduct(payload) {
   return data;
 }
 
+export async function searchRegisteredBuilders(query) {
+  const cleaned = String(query || "").trim().replace(/^@/, "");
+  if (cleaned.length < 2) return [];
+  try {
+    const res = await fetch(
+      `/api/builders/search?q=${encodeURIComponent(cleaned)}`,
+      { method: "GET", credentials: "same-origin" }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data?.builders) ? data.builders : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function submitCommunity(payload) {
   const res = await fetch("/api/communities", {
     method: "POST",

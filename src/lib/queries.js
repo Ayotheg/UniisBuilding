@@ -5,6 +5,7 @@ import { BUILDERS } from "@/data/builders";
 import { STORIES } from "@/data/stories";
 import { isSupabaseConfigured } from "@/backend/supabase/config";
 import {
+  fetchBuilderByHandle,
   fetchBuilders,
   fetchCampusBySlug,
   fetchCampuses,
@@ -95,6 +96,13 @@ function getMockBuilders(campusSlug = null) {
       .map((s) => productMap[s])
       .filter(Boolean),
   }));
+}
+
+function getMockBuilderByHandle(handle) {
+  if (!handle) return null;
+  const lower = handle.toLowerCase();
+  const all = getMockBuilders();
+  return all.find((b) => b.handle.toLowerCase() === lower) || null;
 }
 
 function getMockStories() {
@@ -210,6 +218,17 @@ export async function getBuilders(campusSlug = null) {
     () => fetchBuilders(campusSlug),
     () => getMockBuilders(campusSlug),
     `getBuilders(${campusSlug || "all"})`
+  );
+}
+
+export async function getBuilderByHandle(handle) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  return withFallback(
+    () => fetchBuilderByHandle(handle),
+    () => getMockBuilderByHandle(handle),
+    `getBuilderByHandle(${handle})`
   );
 }
 

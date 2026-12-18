@@ -6,7 +6,7 @@ import { toOptimizedLogoUrl } from "../media/imagekit";
  * expected by UniBuilds UI components (zero JSX rewrites).
  */
 
-function mapProductRow(row) {
+function mapProductRow(row, collaborators = []) {
   const campus = row.campuses || {};
   const builder = row.builders || {};
 
@@ -23,6 +23,7 @@ function mapProductRow(row) {
     category: row.category,
     builderHandle: builder.handle || "",
     builderName: builder.name || "",
+    collaborators,
     upvotes: row.upvote_count ?? 0,
     logo: toOptimizedLogoUrl(row.logo_url) || null,
     darkLogoWell: Boolean(row.dark_logo_well),
@@ -89,10 +90,33 @@ export async function fetchCampusBySlug(slug) {
 
 export async function fetchProducts() {
   const supabase = createPublicSupabaseClient();
-  const { data, error } = await supabase
-    .from("products")
-    .select(
-      `
+
+  const fetchCollaboratorRows = async () => {
+    try {
+      let res = await supabase
+        .from("product_collaborators")
+        .select(
+          "product_id, role_label, builders:builder_id ( handle, name, initials, avatar_bg, avatar_url, campuses:campus_id ( slug, short, color ) )"
+        );
+      if (res.error && String(res.error.message || "").includes("avatar_url")) {
+        res = await supabase
+          .from("product_collaborators")
+          .select(
+            "product_id, role_label, builders:builder_id ( handle, name, initials, avatar_bg, campuses:campus_id ( slug, short, color ) )"
+          );
+      }
+      if (res.error) return [];
+      return res.data || [];
+    } catch {
+      return [];
+    }
+  };
+
+  const [{ data, error }, collabRows] = await Promise.all([
+    supabase
+      .from("products")
+      .select(
+        `
       id,
       slug,
       name,
@@ -107,12 +131,36 @@ export async function fetchProducts() {
       campuses ( slug, short, color ),
       builders:submitted_by ( name, handle )
     `
-    )
-    .eq("status", "approved")
-    .order("upvote_count", { ascending: false });
+      )
+      .eq("status", "approved")
+      .order("upvote_count", { ascending: false }),
+    fetchCollaboratorRows(),
+  ]);
 
   if (error) throw error;
-  return (data || []).map(mapProductRow);
+
+  const collabsByProductId = new Map();
+  for (const row of collabRows) {
+    const b = row.builders;
+    if (!b?.handle) continue;
+    const list = collabsByProductId.get(row.product_id) || [];
+    list.push({
+      handle: b.handle,
+      name: b.name || b.handle,
+      initials: b.initials || (b.name || b.handle).slice(0, 2).toUpperCase(),
+      avatarBg: b.avatar_bg || "#181A1F",
+      avatarUrl: b.avatar_url || null,
+      campusSlug: b.campuses?.slug || "",
+      campusShort: b.campuses?.short || "",
+      campusColor: b.campuses?.color || "#0B0C0E",
+      roleLabel: row.role_label || "Co-builder",
+    });
+    collabsByProductId.set(row.product_id, list);
+  }
+
+  return (data || []).map((row) =>
+    mapProductRow(row, collabsByProductId.get(row.id) || [])
+  );
 }
 
 export async function fetchProductsByCampus(slug, category = null) {
@@ -122,34 +170,64 @@ export async function fetchProductsByCampus(slug, category = null) {
   return campusProducts.filter((p) => p.category === category);
 }
 
+async function queryPublicBuildersRows(supabase, handle = null) {
+  const baseCols =
+    "id, handle, name, avatar_id, initials, avatar_bg, campus_id, quote, featured_product, is_featured";
+  const avatarCols = `${baseCols}, avatar_url`;
+  const fullCols = `${avatarCols}, x_handle, github_handle, linkedin_url, website_url`;
+
+  const run = (cols) => {
+    let q = supabase.from("public_builders").select(cols);
+    if (handle) {
+      q = q.ilike("handle", handle).maybeSingle();
+    } else {
+      q = q.order("created_at", { ascending: true });
+    }
+    return q;
+  };
+
+  let res = await run(fullCols);
+  if (
+    res.error &&
+    /x_handle|github_handle|linkedin_url|website_url|avatar_url/i.test(
+      String(res.error.message || "")
+    )
+  ) {
+    res = await run(avatarCols);
+    if (res.error && String(res.error.message || "").includes("avatar_url")) {
+      res = await run(baseCols);
+    }
+  }
+  return res;
+}
+
+function collectBuilderProducts(products, handle) {
+  const lower = (handle || "").toLowerCase();
+  const matched = [];
+  for (const p of products) {
+    if ((p.builderHandle || "").toLowerCase() === lower) {
+      matched.push({ ...p, builderRole: "Creator" });
+    } else if (
+      (p.collaborators || []).some(
+        (c) => (c.handle || "").toLowerCase() === lower
+      )
+    ) {
+      matched.push({ ...p, builderRole: "Co-builder" });
+    }
+  }
+  return matched;
+}
+
 export async function fetchBuilders(campusSlug = null) {
   const supabase = createPublicSupabaseClient();
-
-  const fetchBuildersRows = async () => {
-    const baseCols =
-      "id, handle, name, avatar_id, initials, avatar_bg, campus_id, quote, featured_product, is_featured";
-    let res = await supabase
-      .from("public_builders")
-      .select(`${baseCols}, avatar_url`)
-      .order("created_at", { ascending: true });
-
-    // Safe fallback if migration 0007 (`avatar_url`) hasn't been executed yet
-    if (res.error && String(res.error.message || "").includes("avatar_url")) {
-      res = await supabase
-        .from("public_builders")
-        .select(baseCols)
-        .order("created_at", { ascending: true });
-    }
-    return res;
-  };
 
   const [
     { data: builders, error: buildersErr },
     { data: campuses, error: campusesErr },
     products,
   ] = await Promise.all([
-    fetchBuildersRows(),
-    supabase.from("campuses").select("id, slug, short, color"),
+    queryPublicBuildersRows(supabase),
+    supabase.from("campuses").select("id, slug, short, name, color"),
     fetchProducts(),
   ]);
 
@@ -157,22 +235,17 @@ export async function fetchBuilders(campusSlug = null) {
   if (campusesErr) throw campusesErr;
 
   const campusById = new Map((campuses || []).map((c) => [c.id, c]));
-  const productsByHandle = new Map();
-  for (const p of products) {
-    const list = productsByHandle.get(p.builderHandle) || [];
-    list.push(p);
-    productsByHandle.set(p.builderHandle, list);
-  }
 
   let mapped = (builders || []).map((b) => {
     const campus = campusById.get(b.campus_id) || {};
-    const builderProducts = productsByHandle.get(b.handle) || [];
+    const builderProducts = collectBuilderProducts(products, b.handle);
     return {
       id: b.id,
       handle: b.handle,
       name: b.name,
       campusSlug: campus.slug || "",
       campusShort: campus.short || "",
+      campusName: campus.name || "",
       campusColor: campus.color || "#0B0C0E",
       quote: b.quote || "",
       featuredProduct:
@@ -183,6 +256,10 @@ export async function fetchBuilders(campusSlug = null) {
       initials: b.initials || b.name.slice(0, 2).toUpperCase(),
       avatarBg: b.avatar_bg || "#181A1F",
       avatarUrl: b.avatar_url || null,
+      xHandle: b.x_handle || "",
+      githubHandle: b.github_handle || "",
+      linkedinUrl: b.linkedin_url || "",
+      websiteUrl: b.website_url || "",
       isFeatured: Boolean(b.is_featured),
     };
   });
@@ -195,6 +272,53 @@ export async function fetchBuilders(campusSlug = null) {
   }
 
   return mapped;
+}
+
+export async function fetchBuilderByHandle(handle) {
+  if (!handle) return null;
+  const supabase = createPublicSupabaseClient();
+
+  const [
+    { data: b, error: builderErr },
+    { data: campuses, error: campusesErr },
+    products,
+  ] = await Promise.all([
+    queryPublicBuildersRows(supabase, handle),
+    supabase.from("campuses").select("id, slug, short, name, color"),
+    fetchProducts(),
+  ]);
+
+  if (builderErr) throw builderErr;
+  if (campusesErr) throw campusesErr;
+  if (!b) return null;
+
+  const campusById = new Map((campuses || []).map((c) => [c.id, c]));
+  const campus = campusById.get(b.campus_id) || {};
+  const builderProducts = collectBuilderProducts(products, b.handle);
+
+  return {
+    id: b.id,
+    handle: b.handle,
+    name: b.name,
+    campusSlug: campus.slug || "",
+    campusShort: campus.short || "",
+    campusName: campus.name || "",
+    campusColor: campus.color || "#0B0C0E",
+    quote: b.quote || "",
+    featuredProduct:
+      b.featured_product || builderProducts[0]?.name || "Campus Build",
+    moreCount: builderProducts.length,
+    productSlugs: builderProducts.map((p) => p.slug),
+    products: builderProducts,
+    initials: b.initials || b.name.slice(0, 2).toUpperCase(),
+    avatarBg: b.avatar_bg || "#181A1F",
+    avatarUrl: b.avatar_url || null,
+    xHandle: b.x_handle || "",
+    githubHandle: b.github_handle || "",
+    linkedinUrl: b.linkedin_url || "",
+    websiteUrl: b.website_url || "",
+    isFeatured: Boolean(b.is_featured),
+  };
 }
 
 export async function fetchStories() {

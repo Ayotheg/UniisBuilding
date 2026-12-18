@@ -158,6 +158,40 @@ export async function submitProduct(supabase, user, payload) {
 
   const builder = await provisionBuilderForUser(supabase, user);
 
+  // Validate any tagged co-builders (must be registered users with a handle; any campus allowed)
+  const rawHandles = Array.isArray(payload?.collaboratorHandles)
+    ? payload.collaboratorHandles
+    : [];
+  const normalizedHandles = Array.from(
+    new Set(
+      rawHandles
+        .map((h) => String(h || "").trim().replace(/^@/, "").toLowerCase())
+        .filter((h) => h && h !== builder.handle.toLowerCase())
+    )
+  ).slice(0, 4);
+
+  let verifiedCollaborators = [];
+  if (normalizedHandles.length > 0) {
+    const { data: foundBuilders, error: collabLookupErr } = await supabase
+      .from("builders")
+      .select("id, handle, name")
+      .in("handle", normalizedHandles);
+
+    if (collabLookupErr) throw collabLookupErr;
+
+    const foundSet = new Set(
+      (foundBuilders || []).map((b) => b.handle.toLowerCase())
+    );
+    const missing = normalizedHandles.filter((h) => !foundSet.has(h));
+    if (missing.length > 0) {
+      return {
+        error: `Collaborator ${missing.map((m) => `@${m}`).join(", ")} is not registered yet. Ask them to sign in and set their username first.`,
+        status: 400,
+      };
+    }
+    verifiedCollaborators = foundBuilders || [];
+  }
+
   const baseSlug = slugify(name) || "product";
   const description =
     typeof payload?.description === "string"
@@ -194,12 +228,32 @@ export async function submitProduct(supabase, user, payload) {
       .single();
 
     if (!insertErr) {
+      // Persist co-builder tags if migration 0008 is applied
+      if (verifiedCollaborators.length > 0) {
+        try {
+          await supabase.from("product_collaborators").upsert(
+            verifiedCollaborators.map((c) => ({
+              product_id: inserted.id,
+              builder_id: c.id,
+              role_label: "Co-builder",
+            })),
+            { onConflict: "product_id,builder_id", ignoreDuplicates: true }
+          );
+        } catch {
+          // Graceful if migration 0008 hasn't been executed yet
+        }
+      }
+
       return {
         status: 201,
         product: {
           ...inserted,
           campusSlug: campus.slug,
           campusShort: campus.short,
+          collaborators: verifiedCollaborators.map((c) => ({
+            handle: c.handle,
+            name: c.name,
+          })),
         },
       };
     }
