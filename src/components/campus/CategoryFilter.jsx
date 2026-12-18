@@ -122,10 +122,10 @@ export default function CategoryFilter({
         </button>
       </div>
 
-      {/* Half-Height Bottom Sheet (never full-screen!) */}
+      {/* Half-Height Bottom Sheet (z-[70] so it sits cleanly over the z-50 MobileDock) */}
       {sheetOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/25 backdrop-blur-[1.5px] sm:items-end sm:p-4"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/25 backdrop-blur-[1.5px] sm:items-end sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Filter and sort products"

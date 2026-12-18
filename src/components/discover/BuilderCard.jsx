@@ -1,19 +1,23 @@
 import Link from "next/link";
 import { ArrowUpRight } from "@/lib/icons";
-import Avatar from "@/components/ui/Avatar";
+import IllustratedAvatar, {
+  getAvatarPresetId,
+} from "@/components/ui/IllustratedAvatar";
 import Pill from "@/components/ui/Pill";
 import LogoTile from "@/components/ui/LogoTile";
 
 export default function BuilderCard({ builder }) {
+  const presetId = getAvatarPresetId(builder.handle);
+
   return (
     <Link
       href={`/campus/${builder.campusSlug}`}
       className="card-ring group flex min-w-[280px] snap-start flex-col justify-between rounded-2xl bg-white p-5 transition-all duration-150 hover:-translate-y-0.5 hover:border-[#E2E4E9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] sm:min-w-0"
     >
       <div>
-        {/* Top row: Avatar + open arrow */}
+        {/* Top row: Illustrated Avatar + open arrow */}
         <div className="flex items-start justify-between">
-          <Avatar initials={builder.initials} bg={builder.avatarBg} size="md" />
+          <IllustratedAvatar presetId={presetId} size="lg" />
           <ArrowUpRight
             size={18}
             weight="regular"

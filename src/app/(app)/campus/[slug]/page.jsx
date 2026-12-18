@@ -1,7 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowUpRight } from "@/lib/icons";
 import {
   getBuilders,
   getCampus,
@@ -11,7 +9,7 @@ import {
 } from "@/lib/queries";
 import CampusHero from "@/components/campus/CampusHero";
 import CampusProductFeed from "@/components/campus/CampusProductFeed";
-import Avatar from "@/components/ui/Avatar";
+import CampusEcosystem from "@/components/campus/CampusEcosystem";
 
 export function generateStaticParams() {
   return getCampuses().map((campus) => ({ slug: campus.slug }));
@@ -97,85 +95,8 @@ export default async function CampusDetailPage({ params }) {
         />
       </Suspense>
 
-      {/* Bottom: Builders from Campus + Communities */}
-      <section className="grid grid-cols-1 gap-8 border-t border-[#E8E8EC] pt-10 md:grid-cols-2">
-        {/* Builders from Campus */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-title text-[18px] font-bold tracking-[-0.02em] text-[#0B0C0E]">
-              Builders from {campus.short}
-            </h2>
-            <Link
-              href="/discover#builders"
-              className="inline-flex items-center gap-1 text-[13.5px] font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
-            >
-              <span>All builders</span>
-              <ArrowUpRight size={14} weight="regular" />
-            </Link>
-          </div>
-
-          {builders.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-3">
-              {builders.map((builder) => (
-                <div
-                  key={builder.handle}
-                  className="card-ring inline-flex items-center gap-2.5 rounded-2xl bg-white px-3 py-2"
-                >
-                  <Avatar
-                    initials={builder.initials}
-                    bg={builder.avatarBg}
-                    size="sm"
-                  />
-                  <div>
-                    <p className="text-[13.5px] font-semibold leading-tight text-[#0B0C0E]">
-                      {builder.name}
-                    </p>
-                    <p className="font-mono text-[11px] text-[#8C93A3]">
-                      @{builder.handle}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-[14px] text-[#6B7280]">
-              Student builders from {campus.short} will appear here as they
-              claim their profiles.
-            </p>
-          )}
-        </div>
-
-        {/* Campus Communities */}
-        <div className="space-y-4">
-          <h2 className="font-title text-[18px] font-bold tracking-[-0.02em] text-[#0B0C0E]">
-            Communities
-          </h2>
-
-          <div className="flex flex-wrap gap-2.5">
-            {campus.communities.map((comm) => (
-              <a
-                key={comm.name}
-                href={comm.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="card-ring group inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-[13.5px] font-medium text-[#3F4450] transition-colors duration-150 hover:border-[#D5D8E0] hover:text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-              >
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: campus.color }}
-                  aria-hidden="true"
-                />
-                <span>{comm.name}</span>
-                <ArrowUpRight
-                  size={14}
-                  weight="regular"
-                  className="text-[#9CA3AF] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#0B0C0E]"
-                />
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* Bottom: Builders & Communities Bento Sleeve */}
+      <CampusEcosystem campus={campus} builders={builders} />
     </div>
   );
 }

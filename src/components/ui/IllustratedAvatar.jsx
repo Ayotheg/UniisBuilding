@@ -65,6 +65,15 @@ export const AVATAR_PRESETS = [
   },
 ];
 
+export function getAvatarPresetId(seed = "") {
+  if (!seed) return AVATAR_PRESETS[0].id;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_PRESETS[hash % AVATAR_PRESETS.length].id;
+}
+
 export default function IllustratedAvatar({
   presetId = "futa-hoodie",
   size = "md", // "sm" | "md" | "lg"
