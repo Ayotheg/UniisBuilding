@@ -36,3 +36,33 @@ export async function submitProduct(payload) {
   }
   return data;
 }
+
+export async function submitCommunity(payload) {
+  const res = await fetch("/api/communities", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (res.status === 503) {
+    return {
+      ok: true,
+      mode: "mock",
+      community: {
+        id: `mock-comm-${Date.now()}`,
+        name: payload.name,
+        url: payload.url,
+        status: "pending",
+        campusSlug: payload.campusSlug,
+        campusShort: (payload.campusSlug || "").toUpperCase(),
+      },
+    };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || "Community submission failed");
+  }
+  return data;
+}

@@ -13,6 +13,27 @@ import { CAMPUSES } from "@/data/campuses";
 
 const LOCAL_MOD_KEY = "unibuilds.local_admin_products.v1";
 const LOCAL_CAMPUSES_KEY = "unibuilds.local_admin_campuses.v1";
+const LOCAL_COMMUNITIES_KEY = "unibuilds.local_admin_communities.v1";
+
+function readLocalMockCommunities() {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(LOCAL_COMMUNITIES_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // Ignore
+  }
+  return CAMPUSES.flatMap((c) =>
+    (c.communities || []).map((comm, idx) => ({
+      id: `mock-comm-${c.slug}-${idx}`,
+      name: comm.name,
+      url: comm.url,
+      status: idx === 0 && c.slug === "futa" ? "pending" : "approved",
+      campuses: { slug: c.slug, short: c.short, name: c.name },
+      builders: { name: "Community Lead", handle: "lead" },
+    }))
+  );
+}
 
 function readLocalMockCampuses() {
   if (typeof window === "undefined") return [];
@@ -200,4 +221,67 @@ export async function saveAdminCampus(payload) {
   }
 
   return { mode: "supabase", campus: data.campus };
+}
+
+export async function fetchAdminCommunities(status = "pending") {
+  const res = await fetch(
+    `/api/admin/communities?status=${encodeURIComponent(status)}`,
+    {
+      method: "GET",
+      credentials: "same-origin",
+    }
+  );
+
+  if (res.status === 503) {
+    const all = readLocalMockCommunities();
+    const filtered =
+      status === "all" ? all : all.filter((item) => item.status === status);
+    return { mode: "mock", communities: filtered };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data?.error || "Unable to fetch communities");
+    err.status = res.status;
+    throw err;
+  }
+
+  return { mode: "supabase", communities: data.communities || [] };
+}
+
+export async function moderateAdminCommunity(id, nextStatus) {
+  const res = await fetch("/api/admin/communities", {
+    method: "PATCH",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, status: nextStatus }),
+  });
+
+  if (res.status === 503) {
+    const list = readLocalMockCommunities();
+    const updated = list.map((item) =>
+      item.id === id ? { ...item, status: nextStatus } : item
+    );
+    try {
+      window.localStorage.setItem(
+        LOCAL_COMMUNITIES_KEY,
+        JSON.stringify(updated)
+      );
+    } catch {
+      // Ignore
+    }
+    return {
+      mode: "mock",
+      community: updated.find((item) => item.id === id) || null,
+    };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data?.error || "Failed to update community");
+    err.status = res.status;
+    throw err;
+  }
+
+  return { mode: "supabase", community: data.community };
 }

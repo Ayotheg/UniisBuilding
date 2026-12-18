@@ -20,9 +20,19 @@ import {
   Wrench,
   UsersThree,
 } from "@phosphor-icons/react";
-import { uploadProductLogo, submitProduct } from "@/lib/submissionsClient";
+import {
+  uploadProductLogo,
+  submitProduct,
+  submitCommunity,
+} from "@/lib/submissionsClient";
 import { signInWithGoogle } from "@/lib/authClient";
 import { useUserProfile } from "@/lib/userProfileStore";
+import SegmentedNav from "@/components/shell/SegmentedNav";
+
+const SUBMIT_TYPE_TABS = [
+  { key: "product", label: "Product" },
+  { key: "community", label: "Community" },
+];
 
 const PREVIEW_CATEGORY_ICONS = {
   finance: Wallet,
@@ -43,6 +53,13 @@ export default function SubmitProductForm({
 
   const queryCampus = searchParams.get("campus") || "";
   const queryNewCampus = searchParams.get("newCampus") === "1";
+  const queryType =
+    searchParams.get("type") === "community" ? "community" : "product";
+
+  const [submitType, setSubmitType] = useState(queryType);
+  const [commName, setCommName] = useState("");
+  const [commUrl, setCommUrl] = useState("");
+  const [submittedCommunity, setSubmittedCommunity] = useState(null);
 
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
@@ -199,6 +216,52 @@ export default function SubmitProductForm({
     }
   };
 
+  const handleCommunitySubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg("");
+    setNeedsAuth(false);
+
+    const trimmedName = commName.trim();
+    const trimmedUrl = commUrl.trim();
+    if (trimmedName.length < 2) {
+      setErrorMsg("Enter your community or club name (e.g. FUTA Techies, GDG OAU).");
+      return;
+    }
+    if (!trimmedUrl) {
+      setErrorMsg("Paste your community link (X/Twitter, WhatsApp, Telegram, GDG, or website).");
+      return;
+    }
+
+    const targetCampusSlug =
+      campusSlug === "__other__" ? campuses[0]?.slug || "futa" : campusSlug;
+
+    setSubmitting(true);
+    try {
+      const res = await submitCommunity({
+        name: trimmedName,
+        url: trimmedUrl,
+        campusSlug: targetCampusSlug,
+      });
+      setSubmittedCommunity(
+        res.community || {
+          name: trimmedName,
+          campusSlug: targetCampusSlug,
+          campusShort:
+            campuses.find((c) => c.slug === targetCampusSlug)?.short ||
+            targetCampusSlug.toUpperCase(),
+        }
+      );
+    } catch (err) {
+      const msg = err?.message || "Could not submit community.";
+      if (msg.toLowerCase().includes("sign in")) {
+        setNeedsAuth(true);
+      }
+      setErrorMsg(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const resetForm = () => {
     setName("");
     setTagline("");
@@ -208,12 +271,17 @@ export default function SubmitProductForm({
     setLogoUrl("");
     setLogoPreview("");
     setDarkLogoWell(false);
+    setCommName("");
+    setCommUrl("");
     setErrorMsg("");
     setSubmittedProduct(null);
+    setSubmittedCommunity(null);
   };
 
-  // Success confirmation state
-  if (submittedProduct) {
+  // Success confirmation state (Product or Community)
+  if (submittedProduct || submittedCommunity) {
+    const item = submittedProduct || submittedCommunity;
+    const isComm = Boolean(submittedCommunity);
     return (
       <div className="mx-auto max-w-xl px-4 py-10 sm:px-6">
         <div className="card-ring rounded-3xl bg-white p-6 sm:p-8 text-center space-y-4">
@@ -223,24 +291,40 @@ export default function SubmitProductForm({
 
           <div className="space-y-1.5">
             <h1 className="font-title text-[22px] font-bold tracking-[-0.025em] text-[#0B0C0E]">
-              {submittedProduct.name} is in review
+              {item.name} is in review
             </h1>
             <p className="mx-auto max-w-sm text-[14px] leading-relaxed text-[#6B7280]">
-              We review every submission quickly to keep the{" "}
-              <strong className="font-semibold text-[#0B0C0E]">
-                {submittedProduct.campusShort}
-              </strong>{" "}
-              directory clean. Once approved, it goes live immediately and counts
-              on the leaderboard.
+              {isComm ? (
+                <>
+                  Once approved,{" "}
+                  <strong className="font-semibold text-[#0B0C0E]">
+                    {item.name}
+                  </strong>{" "}
+                  will appear under Communities & Hubs on the{" "}
+                  <strong className="font-semibold text-[#0B0C0E]">
+                    {item.campusShort}
+                  </strong>{" "}
+                  page.
+                </>
+              ) : (
+                <>
+                  We review every submission quickly to keep the{" "}
+                  <strong className="font-semibold text-[#0B0C0E]">
+                    {item.campusShort}
+                  </strong>{" "}
+                  directory clean. Once approved, it goes live immediately and
+                  counts on the leaderboard.
+                </>
+              )}
             </p>
           </div>
 
           <div className="flex flex-col gap-2.5 pt-2 sm:flex-row sm:justify-center">
             <Link
-              href={`/campus/${submittedProduct.campusSlug}`}
+              href={`/campus/${item.campusSlug}`}
               className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#0B0C0E] px-4 text-[13.5px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026]"
             >
-              <span>Explore {submittedProduct.campusShort}</span>
+              <span>Explore {item.campusShort}</span>
               <ArrowUpRight size={15} weight="bold" />
             </Link>
 
@@ -297,13 +381,29 @@ export default function SubmitProductForm({
           <span>Back to Discover</span>
         </Link>
 
-        <div>
-          <h1 className="font-title text-[26px] sm:text-[32px] font-bold tracking-[-0.03em] text-[#0B0C0E]">
-            Submit your product
-          </h1>
-          <p className="mt-1 text-[14px] text-[#6B7280]">
-            Shipped a live tool or startup on campus? Add it to the directory.
-          </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="font-title text-[26px] sm:text-[32px] font-bold tracking-[-0.03em] text-[#0B0C0E]">
+              {submitType === "community"
+                ? "Add a campus community"
+                : "Submit your product"}
+            </h1>
+            <p className="mt-1 text-[14px] text-[#6B7280]">
+              {submitType === "community"
+                ? "Lead a tech club, GDG chapter, or startup hub? List your link on your campus page."
+                : "Shipped a live tool or startup on campus? Add it to the directory."}
+            </p>
+          </div>
+
+          <SegmentedNav
+            items={SUBMIT_TYPE_TABS}
+            activeKey={submitType}
+            onChange={(next) => {
+              setErrorMsg("");
+              setSubmitType(next);
+            }}
+            ariaLabel="Submission type"
+          />
         </div>
       </div>
 
@@ -351,6 +451,77 @@ export default function SubmitProductForm({
             </div>
           )}
 
+          {submitType === "community" ? (
+            <form onSubmit={handleCommunitySubmit} className="space-y-5">
+              <div className="card-ring rounded-3xl bg-white p-5 space-y-4">
+                <label className="block space-y-1.5">
+                  <span className="text-[13px] font-medium text-[#3F4450]">
+                    Community / Club name *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    maxLength={80}
+                    placeholder="e.g. FUTA Techies, GDG UNILAG, Babcock Devs"
+                    value={commName}
+                    onChange={(e) => setCommName(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-[#E2E4E9] bg-white px-3.5 text-[16px] sm:text-[14px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-[13px] font-medium text-[#3F4450]">
+                    University *
+                  </span>
+                  <select
+                    value={
+                      campusSlug === "__other__"
+                        ? campuses[0]?.slug || "futa"
+                        : campusSlug
+                    }
+                    onChange={(e) => setCampusSlug(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[14px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  >
+                    {campuses.map((c) => (
+                      <option key={c.slug} value={c.slug}>
+                        {c.short} — {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block space-y-1.5">
+                  <span className="text-[13px] font-medium text-[#3F4450]">
+                    Community link *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="https://x.com/yourclub or WhatsApp / Telegram / GDG link"
+                    value={commUrl}
+                    onChange={(e) => setCommUrl(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-[#E2E4E9] bg-white px-3.5 text-[16px] sm:text-[14px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                  />
+                  <p className="text-[12px] text-[#8C93A3]">
+                    Links to your X/Twitter, WhatsApp/Telegram invite, GDG
+                    chapter, or club site.
+                  </p>
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0B0C0E] px-5 text-[14.5px] font-semibold text-white transition-colors duration-150 hover:bg-[#1E2026] disabled:opacity-50 cursor-pointer"
+              >
+                <span>
+                  {submitting
+                    ? "Submitting…"
+                    : `Submit community to ${activeCampus?.short || "UniBuilds"}`}
+                </span>
+              </button>
+            </form>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
         {/* Card 1: Product Logo + Live Squircle Preview */}
         <div className="card-ring rounded-3xl bg-white p-5 space-y-4">
@@ -641,10 +812,45 @@ export default function SubmitProductForm({
           </span>
         </button>
       </form>
+          )}
         </div>
 
         {/* Right Column (Desktop Only): Sticky Live Preview Panel */}
         <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-24 space-y-5">
+          {submitType === "community" ? (
+            <div className="rounded-3xl border border-[#E8E9EF] bg-[#F1F2F6]/80 p-4 space-y-3">
+              <span className="block px-1 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#8C93A3]">
+                Live Preview · Communities & Hubs
+              </span>
+
+              <div className="card-ring flex items-center justify-between gap-3 rounded-[20px] bg-white px-4 py-3.5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="samsung-squircle-stage relative flex h-10 w-10 shrink-0 items-center justify-center text-[#181A1F]">
+                    <UsersThree size={19} weight="duotone" />
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-white"
+                      style={{ backgroundColor: activeCampus?.color || "#0B0C0E" }}
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-title text-[14.5px] font-bold text-[#0B0C0E]">
+                      {commName.trim() || "Your Campus Community"}
+                    </p>
+                    <p className="mt-0.5 truncate text-[12px] text-[#6B7280]">
+                      Campus Tech Community · {activeCampus?.short || "CAMPUS"}
+                    </p>
+                  </div>
+                </div>
+
+                <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-[#F4F5F8] px-2.5 text-[11.5px] font-medium text-[#3F4450]">
+                  <span>Visit</span>
+                  <ArrowUpRight size={12} weight="bold" />
+                </span>
+              </div>
+            </div>
+          ) : (
+          <>
           {/* Preview 1: Campus Pocket Tile */}
           <div className="rounded-3xl border border-[#E8E9EF] bg-[#F1F2F6]/80 p-4 space-y-3">
             <div className="flex items-center justify-between px-1">
@@ -852,6 +1058,8 @@ export default function SubmitProductForm({
               </li>
             </ol>
           </div>
+          </>
+          )}
         </aside>
       </div>
     </div>

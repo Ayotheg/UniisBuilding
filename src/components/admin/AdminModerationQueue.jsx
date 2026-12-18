@@ -21,11 +21,14 @@ import {
   moderateAdminProduct,
   fetchAdminCampuses,
   saveAdminCampus,
+  fetchAdminCommunities,
+  moderateAdminCommunity,
 } from "@/lib/adminProductsClient";
 import { signInWithGoogle } from "@/lib/authClient";
 
 const SECTION_TABS = [
   { key: "products", label: "Products" },
+  { key: "communities", label: "Communities" },
   { key: "campuses", label: "Universities" },
 ];
 
@@ -46,9 +49,10 @@ const CAMPUS_COLORS = [
 ];
 
 export default function AdminModerationQueue() {
-  const [section, setSection] = useState("products"); // "products" | "campuses"
+  const [section, setSection] = useState("products"); // "products" | "communities" | "campuses"
   const [statusFilter, setStatusFilter] = useState("pending");
   const [products, setProducts] = useState([]);
+  const [communities, setCommunities] = useState([]);
   const [campuses, setCampuses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState("loading"); // "loading" | "supabase" | "mock" | "unauthorized" | "forbidden"
@@ -114,13 +118,64 @@ export default function AdminModerationQueue() {
     }
   }, []);
 
+  const loadCommunities = useCallback(async (tab) => {
+    setLoading(true);
+    try {
+      const res = await fetchAdminCommunities(tab);
+      setMode(res.mode);
+      setCommunities(res.communities);
+    } catch (err) {
+      if (err?.status === 401) {
+        setMode("unauthorized");
+        setAuthMsg(err.message);
+      } else if (err?.status === 403) {
+        setMode("forbidden");
+        setAuthMsg(err.message);
+      } else {
+        setToast({
+          type: "err",
+          text: err?.message || "Failed to load communities",
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (section === "campuses") {
       loadCampuses();
+    } else if (section === "communities") {
+      loadCommunities(statusFilter);
     } else {
       loadQueue(statusFilter);
     }
-  }, [section, statusFilter, loadQueue, loadCampuses]);
+  }, [section, statusFilter, loadQueue, loadCampuses, loadCommunities]);
+
+  const handleModerateCommunity = async (comm, nextStatus) => {
+    setBusyId(comm.id);
+    setToast(null);
+    try {
+      await moderateAdminCommunity(comm.id, nextStatus);
+      setToast({
+        type: "ok",
+        text:
+          nextStatus === "approved"
+            ? `${comm.name} approved — now live on ${comm.campuses?.short || "campus"}!`
+            : nextStatus === "rejected"
+              ? `${comm.name} rejected.`
+              : `${comm.name} moved to pending.`,
+      });
+      await loadCommunities(statusFilter);
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not update community",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleCreateCampus = async (e) => {
     e.preventDefault();
@@ -291,12 +346,18 @@ export default function AdminModerationQueue() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-title text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] text-[#0B0C0E]">
-              {section === "campuses" ? "Universities" : "Product submissions"}
+              {section === "campuses"
+                ? "Universities"
+                : section === "communities"
+                  ? "Campus communities"
+                  : "Product submissions"}
             </h1>
             <p className="mt-0.5 text-[13.5px] text-[#6B7280]">
               {section === "campuses"
                 ? "Add new schools (like Babcock, UNIBEN, UNILORIN) or approve student campus requests."
-                : "Approve live campus products to publish them to the directory & leaderboard."}
+                : section === "communities"
+                  ? "Verify and approve student tech clubs, GDG chapters, and campus hubs."
+                  : "Approve live campus products to publish them to the directory & leaderboard."}
             </p>
           </div>
 
@@ -311,8 +372,8 @@ export default function AdminModerationQueue() {
           />
         </div>
 
-        {/* Product Status Tabs (only in Products section) */}
-        {section === "products" && (
+        {/* Status Tabs (for Products & Communities) */}
+        {(section === "products" || section === "communities") && (
           <div>
             <SegmentedNav
               items={STATUS_TABS}
@@ -486,6 +547,107 @@ export default function AdminModerationQueue() {
               })}
             </div>
           </div>
+        ) : section === "communities" ? (
+          loading ? (
+            <div className="space-y-3">
+              {[0, 1].map((i) => (
+                <div
+                  key={i}
+                  className="card-ring h-24 animate-pulse rounded-3xl bg-white"
+                />
+              ))}
+            </div>
+          ) : communities.length === 0 ? (
+            <div className="card-ring rounded-3xl bg-white px-6 py-14 text-center space-y-1.5">
+              <p className="font-title text-[17px] font-bold text-[#0B0C0E]">
+                No {statusFilter === "all" ? "" : statusFilter} communities
+              </p>
+              <p className="text-[13.5px] text-[#6B7280]">
+                Community leads can submit their club link at /submit?type=community.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {communities.map((comm) => {
+                const isBusy = busyId === comm.id;
+                return (
+                  <article
+                    key={comm.id}
+                    className="card-ring rounded-3xl bg-white p-4 sm:p-5 space-y-3.5"
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="font-title text-[16px] font-bold text-[#0B0C0E]">
+                            {comm.name}
+                          </h2>
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-medium uppercase ${
+                              comm.status === "approved"
+                                ? "bg-[#059669]/12 text-[#059669]"
+                                : comm.status === "rejected"
+                                  ? "bg-[#C83E4D]/12 text-[#C83E4D]"
+                                  : "bg-[#1D4ED8]/10 text-[#1D4ED8]"
+                            }`}
+                          >
+                            {comm.status}
+                          </span>
+                        </div>
+                        <p className="text-[12.5px] text-[#6B7280]">
+                          <strong className="font-semibold text-[#3F4450]">
+                            {comm.campuses?.short || "CAMPUS"}
+                          </strong>{" "}
+                          ·{" "}
+                          <span className="truncate font-mono text-[11.5px] text-[#8C93A3]">
+                            {comm.url}
+                          </span>
+                        </p>
+                      </div>
+
+                      <a
+                        href={comm.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="card-ring inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#FAFAFC] px-3 text-[12.5px] font-medium text-[#0B0C0E] hover:bg-[#EFEFF2]"
+                      >
+                        <span>Open link</span>
+                        <ArrowUpRight size={14} weight="bold" />
+                      </a>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#F0F1F4] pt-3">
+                      {comm.status !== "rejected" && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleModerateCommunity(comm, "rejected")
+                          }
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-white px-3.5 text-[13px] font-medium text-[#C83E4D] hover:bg-[#C83E4D]/[0.06] disabled:opacity-50 cursor-pointer"
+                        >
+                          <X size={14} weight="bold" />
+                          <span>Reject</span>
+                        </button>
+                      )}
+                      {comm.status !== "approved" && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleModerateCommunity(comm, "approved")
+                          }
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-[13px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
+                        >
+                          <Check size={14} weight="bold" />
+                          <span>{isBusy ? "Updating…" : "Approve & Publish"}</span>
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )
         ) : /* Queue List */
         loading ? (
           <div className="space-y-3">

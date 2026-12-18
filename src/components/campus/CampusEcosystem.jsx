@@ -230,7 +230,7 @@ export default function CampusEcosystem({ campus, builders = [] }) {
 
           {/* Subtle add-community footer row */}
           <Link
-            href={`/submit?campus=${campus.slug}`}
+            href={`/submit?type=community&campus=${campus.slug}`}
             className="group flex items-center justify-between gap-2 bg-[#FAFAFC]/70 px-4 py-2.5 text-[12.5px] font-medium text-[#6B7280] transition-colors duration-150 hover:bg-[#FAFAFC] hover:text-[#0B0C0E]"
           >
             <span>Lead a student club?</span>
