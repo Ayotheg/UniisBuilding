@@ -5,6 +5,7 @@ export const CATEGORIES = [
   { slug: "commerce", label: "Commerce" },
   { slug: "utilities", label: "Utilities" },
   { slug: "social", label: "Social" },
+  { slug: "others", label: "Others" },
 ];
 
 export const PRODUCTS = [

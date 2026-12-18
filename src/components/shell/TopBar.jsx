@@ -13,7 +13,7 @@ import {
   PencilLine,
 } from "@phosphor-icons/react";
 import SegmentedNav from "@/components/shell/SegmentedNav";
-import IllustratedAvatar from "@/components/ui/IllustratedAvatar";
+import Avatar from "@/components/ui/Avatar";
 import { useUserProfile } from "@/lib/userProfileStore";
 
 const DESKTOP_NAV = [
@@ -116,7 +116,13 @@ export default function TopBar() {
             title="My Profile"
             className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
           >
-            <IllustratedAvatar presetId={profile.avatarId} size="sm" />
+            <Avatar
+              src={profile.avatarUrl}
+              name={profile.name}
+              initials={profile.initials}
+              bg={profile.avatarBg}
+              size="sm"
+            />
           </Link>
         </div>
       </div>

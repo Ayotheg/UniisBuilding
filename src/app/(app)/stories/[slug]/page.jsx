@@ -2,9 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { getStories, getStoryBySlug } from "@/lib/queries";
-import IllustratedAvatar, {
-  getAvatarPresetId,
-} from "@/components/ui/IllustratedAvatar";
+import Avatar from "@/components/ui/Avatar";
 import LogoTile from "@/components/ui/LogoTile";
 import UpvoteButton from "@/components/ui/UpvoteButton";
 import Pill from "@/components/ui/Pill";
@@ -53,7 +51,6 @@ export default async function StoryDetailPage({ params }) {
 
   const safeHtml = sanitizeStoryHtml(story.contentMd);
   const featuredProduct = story.product;
-  const avatarPreset = getAvatarPresetId(story.builderHandle || story.author);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -115,7 +112,13 @@ export default async function StoryDetailPage({ params }) {
         {/* Builder Attribution Strip */}
         <div className="flex items-center justify-between gap-3 border-y border-[#E8E8EC] py-3.5">
           <div className="flex items-center gap-3">
-            <IllustratedAvatar presetId={avatarPreset} size="md" />
+            <Avatar
+              src={story.avatarUrl}
+              name={story.authorFullName || story.author}
+              initials={story.initials}
+              bg={story.portraitBg || "#181A1F"}
+              size="md"
+            />
             <div>
               <p className="font-title text-[15px] font-bold text-[#0B0C0E]">
                 {story.authorFullName || story.author}

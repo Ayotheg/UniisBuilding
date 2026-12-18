@@ -11,6 +11,7 @@ import {
   Storefront,
   Wrench,
   UsersThree,
+  Shapes,
   Check,
   X,
 } from "@phosphor-icons/react";
@@ -23,6 +24,7 @@ const FILTER_ICONS = {
   commerce: Storefront,
   utilities: Wrench,
   social: UsersThree,
+  others: Shapes,
 };
 
 const SORT_OPTIONS = [

@@ -88,6 +88,7 @@ function getMockBuilders(campusSlug = null) {
 
   return list.map((b) => ({
     ...b,
+    avatarUrl: b.avatarUrl || null,
     campusShort: campusMap[b.campusSlug]?.short || b.campusSlug.toUpperCase(),
     campusColor: campusMap[b.campusSlug]?.color || "#0B0C0E",
     products: (b.productSlugs || [])
@@ -99,12 +100,16 @@ function getMockBuilders(campusSlug = null) {
 function getMockStories() {
   const productMap = Object.fromEntries(PRODUCTS.map((p) => [p.slug, p]));
   const campusMap = Object.fromEntries(CAMPUSES.map((c) => [c.slug, c]));
+  const builderMap = Object.fromEntries(BUILDERS.map((b) => [b.handle, b]));
 
   return STORIES.map((story) => {
     const prod = productMap[story.productSlug] || null;
     const campus = campusMap[story.campusSlug] || null;
+    const builder = builderMap[story.builderHandle] || null;
     return {
       ...story,
+      avatarUrl:
+        story.portraitUrl || story.avatarUrl || builder?.avatarUrl || null,
       campusColor: campus?.color || "#0B0C0E",
       product: prod
         ? {

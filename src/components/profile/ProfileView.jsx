@@ -15,12 +15,9 @@ import {
   Sparkle,
   PencilLine,
   ShieldCheck,
-  Check,
   X,
 } from "@phosphor-icons/react";
-import IllustratedAvatar, {
-  AVATAR_PRESETS,
-} from "@/components/ui/IllustratedAvatar";
+import Avatar from "@/components/ui/Avatar";
 import { CAMPUSES } from "@/data/campuses";
 import { useUserProfile } from "@/lib/userProfileStore";
 import { signOutUser } from "@/lib/authClient";
@@ -56,7 +53,6 @@ export default function ProfileView() {
   // Local draft fields inside the Edit Profile modal
   const [draftName, setDraftName] = useState(profile.name);
   const [draftHandle, setDraftHandle] = useState(profile.handle);
-  const [draftAvatarId, setDraftAvatarId] = useState(profile.avatarId);
   const [draftCampusSlug, setDraftCampusSlug] = useState(
     profile.campusSlug || ""
   );
@@ -64,9 +60,8 @@ export default function ProfileView() {
   useEffect(() => {
     setDraftName(profile.name);
     setDraftHandle(profile.handle);
-    setDraftAvatarId(profile.avatarId);
     setDraftCampusSlug(profile.campusSlug || "");
-  }, [profile.name, profile.handle, profile.avatarId, profile.campusSlug]);
+  }, [profile.name, profile.handle, profile.campusSlug]);
 
   const activeCampus = profile.campusSlug
     ? CAMPUSES.find((c) => c.slug === profile.campusSlug) || null
@@ -84,7 +79,6 @@ export default function ProfileView() {
     await updateProfile({
       name: draftName.trim() || profile.name,
       handle: draftHandle.trim() || profile.handle,
-      avatarId: draftAvatarId,
       campusSlug: draftCampusSlug || null,
       customCampusRequest: draftCampusSlug ? null : profile.customCampusRequest,
     });
@@ -165,8 +159,11 @@ export default function ProfileView() {
           className="card-ring group flex w-full items-center justify-between gap-4 rounded-2xl bg-white p-4 text-left transition-colors duration-150 hover:bg-[#FAFAFC] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
         >
           <div className="flex min-w-0 items-center gap-3.5">
-            <IllustratedAvatar
-              presetId={profile.avatarId}
+            <Avatar
+              src={profile.avatarUrl}
+              name={profile.name}
+              initials={profile.initials}
+              bg={profile.avatarBg}
               size="md"
               showOnlineDot={true}
             />
@@ -553,13 +550,13 @@ export default function ProfileView() {
         </section>
       </div>
 
-      {/* Edit Profile & Avatar Picker Sheet/Modal */}
+      {/* Edit Profile Sheet/Modal */}
       {editSheetOpen && (
         <div
           className="fixed inset-0 z-[70] flex items-end justify-center bg-black/35 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Edit profile and avatar"
+          aria-label="Edit profile"
           onClick={() => setEditSheetOpen(false)}
         >
           <div
@@ -580,41 +577,27 @@ export default function ProfileView() {
               </button>
             </div>
 
-            {/* Avatar Picker */}
-            <div className="space-y-2.5">
-              <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#8C93A3]">
-                Choose your avatar
-              </p>
-              <div className="grid grid-cols-6 gap-2">
-                {AVATAR_PRESETS.map((preset) => {
-                  const selected = preset.id === draftAvatarId;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setDraftAvatarId(preset.id)}
-                      aria-label={preset.label}
-                      aria-pressed={selected}
-                      className={`relative flex items-center justify-center rounded-full p-0.5 transition-transform duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
-                        selected
-                          ? "ring-2 ring-[#0B0C0E] scale-105"
-                          : "opacity-80 hover:opacity-100"
-                      }`}
-                    >
-                      <IllustratedAvatar presetId={preset.id} size="md" />
-                      {selected && (
-                        <span className="absolute -right-0.5 -bottom-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#0B0C0E] text-white ring-2 ring-white">
-                          <Check size={10} weight="bold" />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+            {/* Synced Google Account Photo Preview */}
+            <div className="flex items-center gap-3 rounded-2xl bg-[#F7F7F8] px-3.5 py-3">
+              <Avatar
+                src={profile.avatarUrl}
+                name={draftName || profile.name}
+                initials={profile.initials}
+                bg={profile.avatarBg}
+                size="md"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-[13.5px] font-semibold text-[#0B0C0E]">
+                  {draftName || profile.name}
+                </p>
+                <p className="truncate text-[12px] text-[#6B7280]">
+                  Photo synced from your Google account
+                </p>
               </div>
             </div>
 
             {/* Name, Handle & Campus */}
-            <div className="mt-5 space-y-3.5">
+            <div className="mt-4 space-y-3.5">
               <label className="block space-y-1">
                 <span className="text-[12.5px] font-medium text-[#525866]">
                   Display name

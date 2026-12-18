@@ -125,17 +125,30 @@ export async function fetchProductsByCampus(slug, category = null) {
 export async function fetchBuilders(campusSlug = null) {
   const supabase = createPublicSupabaseClient();
 
+  const fetchBuildersRows = async () => {
+    const baseCols =
+      "id, handle, name, avatar_id, initials, avatar_bg, campus_id, quote, featured_product, is_featured";
+    let res = await supabase
+      .from("public_builders")
+      .select(`${baseCols}, avatar_url`)
+      .order("created_at", { ascending: true });
+
+    // Safe fallback if migration 0007 (`avatar_url`) hasn't been executed yet
+    if (res.error && String(res.error.message || "").includes("avatar_url")) {
+      res = await supabase
+        .from("public_builders")
+        .select(baseCols)
+        .order("created_at", { ascending: true });
+    }
+    return res;
+  };
+
   const [
     { data: builders, error: buildersErr },
     { data: campuses, error: campusesErr },
     products,
   ] = await Promise.all([
-    supabase
-      .from("public_builders")
-      .select(
-        "id, handle, name, avatar_id, initials, avatar_bg, campus_id, quote, featured_product, is_featured"
-      )
-      .order("created_at", { ascending: true }),
+    fetchBuildersRows(),
     supabase.from("campuses").select("id, slug, short, color"),
     fetchProducts(),
   ]);
@@ -169,7 +182,7 @@ export async function fetchBuilders(campusSlug = null) {
       products: builderProducts,
       initials: b.initials || b.name.slice(0, 2).toUpperCase(),
       avatarBg: b.avatar_bg || "#181A1F",
-      avatarId: b.avatar_id || "futa-hoodie",
+      avatarUrl: b.avatar_url || null,
       isFeatured: Boolean(b.is_featured),
     };
   });
@@ -186,7 +199,9 @@ export async function fetchBuilders(campusSlug = null) {
 
 export async function fetchStories() {
   const supabase = createPublicSupabaseClient();
-  const baseSelect = `
+  const buildStorySelect = ({ withViews, withAvatars }) => `
+      ${withViews ? "view_count," : ""}
+      ${withAvatars ? "portrait_url," : ""}
       id,
       slug,
       quote,
@@ -195,7 +210,7 @@ export async function fetchStories() {
       read_time,
       portrait_bg,
       published_at,
-      builders:builder_id ( name, initials, handle ),
+      builders:builder_id ( name, initials, handle${withAvatars ? ", avatar_url" : ""} ),
       campuses:campus_id ( slug, short, color ),
       products:featured_product_id (
         id,
@@ -214,17 +229,32 @@ export async function fetchStories() {
       )
     `;
 
+  let withViews = true;
+  let withAvatars = true;
+
   let { data, error } = await supabase
     .from("stories")
-    .select(`view_count, ${baseSelect}`)
+    .select(buildStorySelect({ withViews, withAvatars }))
     .eq("status", "published")
     .order("published_at", { ascending: false });
 
-  // Safe fallback if migration 0005 (`view_count`) hasn't been run yet
-  if (error && String(error.message || "").includes("view_count")) {
+  // Safe fallbacks if migrations 0005 (`view_count`) or 0007 (`avatar_url`/`portrait_url`) haven't been run yet
+  for (let retryIdx = 0; retryIdx < 2 && error; retryIdx += 1) {
+    const errMsg = String(error.message || "");
+    if (withViews && errMsg.includes("view_count")) {
+      withViews = false;
+    } else if (
+      withAvatars &&
+      (errMsg.includes("avatar_url") || errMsg.includes("portrait_url"))
+    ) {
+      withAvatars = false;
+    } else {
+      break;
+    }
+
     const retry = await supabase
       .from("stories")
-      .select(baseSelect)
+      .select(buildStorySelect({ withViews, withAvatars }))
       .eq("status", "published")
       .order("published_at", { ascending: false });
     data = retry.data;
@@ -255,6 +285,7 @@ export async function fetchStories() {
       readTime: s.read_time || "4 min read",
       views: typeof s.view_count === "number" ? s.view_count : 0,
       initials: builder.initials || firstName.slice(0, 2).toUpperCase(),
+      avatarUrl: s.portrait_url || builder.avatar_url || null,
       portraitBg: s.portrait_bg || "#1F2937",
       product: prod,
     };

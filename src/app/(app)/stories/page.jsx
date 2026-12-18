@@ -3,6 +3,7 @@ import { ArrowUpRight } from "@/lib/icons";
 import { getStories } from "@/lib/queries";
 import SectionHeader from "@/components/ui/SectionHeader";
 import Pill from "@/components/ui/Pill";
+import Avatar from "@/components/ui/Avatar";
 import StoryViewCounter from "@/components/stories/StoryViewCounter";
 
 export const metadata = {
@@ -55,8 +56,18 @@ export default async function StoriesIndexPage() {
             </div>
 
             <div className="mt-5 flex items-center justify-between border-t border-[#F0F1F4] pt-3.5 text-[13px]">
-              <span className="font-medium text-[#3F4450]">
-                {story.authorFullName || story.author}
+              <span className="flex min-w-0 items-center gap-2 font-medium text-[#3F4450]">
+                <Avatar
+                  src={story.avatarUrl}
+                  name={story.authorFullName || story.author}
+                  initials={story.initials}
+                  bg={story.portraitBg}
+                  size="sm"
+                  className="!h-6 !w-6 !text-[10px]"
+                />
+                <span className="truncate">
+                  {story.authorFullName || story.author}
+                </span>
               </span>
               <span className="inline-flex items-center gap-1 font-medium text-[#1D4ED8]">
                 <span>Read</span>

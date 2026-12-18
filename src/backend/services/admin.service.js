@@ -119,10 +119,24 @@ export async function moderateProduct(supabase, productId, nextStatus) {
 }
 
 export async function listAllStories(supabase) {
-  const { data, error } = await supabase
-    .from("stories")
-    .select(
-      `
+  const fullSelect = `
+      id,
+      slug,
+      quote,
+      title,
+      content_md,
+      read_time,
+      portrait_bg,
+      portrait_url,
+      status,
+      published_at,
+      created_at,
+      builders:builder_id ( id, name, handle, avatar_url ),
+      campuses:campus_id ( id, slug, short ),
+      products:featured_product_id ( id, slug, name )
+    `;
+
+  const baseSelect = `
       id,
       slug,
       quote,
@@ -136,9 +150,25 @@ export async function listAllStories(supabase) {
       builders:builder_id ( id, name, handle ),
       campuses:campus_id ( id, slug, short ),
       products:featured_product_id ( id, slug, name )
-    `
-    )
+    `;
+
+  let { data, error } = await supabase
+    .from("stories")
+    .select(fullSelect)
     .order("created_at", { ascending: false });
+
+  if (
+    error &&
+    (String(error.message || "").includes("portrait_url") ||
+      String(error.message || "").includes("avatar_url"))
+  ) {
+    const retry = await supabase
+      .from("stories")
+      .select(baseSelect)
+      .order("created_at", { ascending: false });
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) throw error;
   return data || [];
@@ -176,34 +206,48 @@ export async function createOrUpdateStory(supabase, authorBuilder, payload) {
   if (!builderRes.data) return { error: "Builder handle not found.", status: 404 };
   if (!campusRes.data) return { error: "Campus slug not found.", status: 404 };
 
-  const { data: story, error: upsertErr } = await supabase
+  const portraitUrl =
+    typeof payload?.portraitUrl === "string" && payload.portraitUrl.trim()
+      ? payload.portraitUrl.trim()
+      : null;
+
+  const baseRow = {
+    slug,
+    quote,
+    title: typeof payload?.title === "string" ? payload.title.trim() || null : null,
+    content_md:
+      typeof payload?.contentMd === "string" ? payload.contentMd : null,
+    read_time:
+      typeof payload?.readTime === "string" && payload.readTime.trim()
+        ? payload.readTime.trim()
+        : "4 min read",
+    portrait_bg:
+      typeof payload?.portraitBg === "string" && payload.portraitBg.trim()
+        ? payload.portraitBg.trim()
+        : "#1F2937",
+    builder_id: builderRes.data.id,
+    campus_id: campusRes.data.id,
+    featured_product_id: productRes.data?.id || null,
+    author_id: authorBuilder.id,
+    status,
+    published_at: status === "published" ? new Date().toISOString() : null,
+  };
+
+  let { data: story, error: upsertErr } = await supabase
     .from("stories")
-    .upsert(
-      {
-        slug,
-        quote,
-        title: typeof payload?.title === "string" ? payload.title.trim() || null : null,
-        content_md:
-          typeof payload?.contentMd === "string" ? payload.contentMd : null,
-        read_time:
-          typeof payload?.readTime === "string" && payload.readTime.trim()
-            ? payload.readTime.trim()
-            : "4 min read",
-        portrait_bg:
-          typeof payload?.portraitBg === "string" && payload.portraitBg.trim()
-            ? payload.portraitBg.trim()
-            : "#1F2937",
-        builder_id: builderRes.data.id,
-        campus_id: campusRes.data.id,
-        featured_product_id: productRes.data?.id || null,
-        author_id: authorBuilder.id,
-        status,
-        published_at: status === "published" ? new Date().toISOString() : null,
-      },
-      { onConflict: "slug" }
-    )
+    .upsert({ ...baseRow, portrait_url: portraitUrl }, { onConflict: "slug" })
     .select("*")
     .single();
+
+  if (upsertErr && String(upsertErr.message || "").includes("portrait_url")) {
+    const retry = await supabase
+      .from("stories")
+      .upsert(baseRow, { onConflict: "slug" })
+      .select("*")
+      .single();
+    story = retry.data;
+    upsertErr = retry.error;
+  }
 
   if (upsertErr) throw upsertErr;
   return { status: 200, story };

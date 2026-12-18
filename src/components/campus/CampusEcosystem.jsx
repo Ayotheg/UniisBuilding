@@ -7,9 +7,7 @@ import {
   UsersThree,
   Plus,
 } from "@phosphor-icons/react/dist/ssr";
-import IllustratedAvatar, {
-  getAvatarPresetId,
-} from "@/components/ui/IllustratedAvatar";
+import Avatar from "@/components/ui/Avatar";
 import LogoTile from "@/components/ui/LogoTile";
 
 function getCommunityMeta(name = "") {
@@ -68,7 +66,6 @@ export default function CampusEcosystem({ campus, builders = [] }) {
         {builders.length > 0 ? (
           <div className="divide-y divide-[#F0F1F4] overflow-hidden rounded-[20px] border border-[#E8E9EF] bg-white">
             {builders.map((builder) => {
-              const presetId = getAvatarPresetId(builder.handle);
               const shippedCount =
                 (builder.products?.length || 1) + (builder.moreCount || 0);
 
@@ -79,7 +76,13 @@ export default function CampusEcosystem({ campus, builders = [] }) {
                   className="group flex items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <IllustratedAvatar presetId={presetId} size="md" />
+                    <Avatar
+                      src={builder.avatarUrl}
+                      name={builder.name}
+                      initials={builder.initials}
+                      bg={builder.avatarBg}
+                      size="md"
+                    />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="truncate font-title text-[15px] font-bold tracking-[-0.015em] text-[#0B0C0E] group-hover:text-[#1D4ED8] transition-colors duration-150">
@@ -145,10 +148,11 @@ export default function CampusEcosystem({ campus, builders = [] }) {
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center rounded-[20px] border border-dashed border-[#DDE0E8] bg-white px-5 py-8 text-center">
-            <IllustratedAvatar
-              presetId={getAvatarPresetId(campus.slug)}
+            <Avatar
+              initials={campus.short.slice(0, 2).toUpperCase()}
+              bg={campus.color || "#0B0C0E"}
               size="md"
-              className="opacity-85"
+              className="opacity-90"
             />
             <p className="mt-3 font-title text-[15px] font-bold text-[#0B0C0E]">
               Be the first featured builder at {campus.short}

@@ -14,6 +14,7 @@ import {
   Article,
   SlidersHorizontal,
   CaretDown,
+  UploadSimple,
   X,
 } from "@phosphor-icons/react";
 import TiptapStoryEditor, {
@@ -23,6 +24,7 @@ import {
   fetchEditorStories,
   saveEditorStory,
 } from "@/lib/storiesAdminClient";
+import { uploadProductLogo } from "@/lib/submissionsClient";
 import { signInWithGoogle } from "@/lib/authClient";
 
 const PORTRAIT_SWATCHES = [
@@ -69,6 +71,8 @@ export default function ChiefEditorStudio({
   );
   const [productSlug, setProductSlug] = useState("");
   const [portraitBg, setPortraitBg] = useState("#1F2937");
+  const [portraitUrl, setPortraitUrl] = useState("");
+  const [uploadingPortrait, setUploadingPortrait] = useState(false);
   const [status, setStatus] = useState("draft");
   const [contentMd, setContentMd] = useState("");
 
@@ -125,6 +129,7 @@ export default function ChiefEditorStudio({
     setBuilderHandle(defaultBuilder);
     setProductSlug("");
     setPortraitBg("#1F2937");
+    setPortraitUrl("");
     setStatus("draft");
     setContentMd("");
     setFeedback(null);
@@ -142,6 +147,7 @@ export default function ChiefEditorStudio({
     setBuilderHandle(item.builders?.handle || "");
     setProductSlug(item.products?.slug || "");
     setPortraitBg(item.portrait_bg || "#1F2937");
+    setPortraitUrl(item.portrait_url || "");
     setStatus(item.status || "draft");
     setContentMd(item.content_md || "");
     setFeedback(null);
@@ -179,6 +185,7 @@ export default function ChiefEditorStudio({
         contentMd,
         readTime,
         portraitBg,
+        portraitUrl: portraitUrl.trim() || null,
         builderHandle: builderHandle.trim().replace(/^@/, ""),
         campusSlug,
         productSlug: productSlug || null,
@@ -254,6 +261,30 @@ export default function ChiefEditorStudio({
 
   const activeCampusObj = campuses.find((c) => c.slug === campusSlug);
   const activeProductObj = products.find((p) => p.slug === productSlug);
+  const activeBuilderObj = builders.find(
+    (b) => b.handle === builderHandle.trim().replace(/^@/, "")
+  );
+  const effectivePortraitUrl =
+    portraitUrl.trim() || activeBuilderObj?.avatarUrl || null;
+
+  const handlePortraitUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingPortrait(true);
+    setFeedback(null);
+    try {
+      const res = await uploadProductLogo(file);
+      setPortraitUrl(res.publicUrl || res.cdnUrl || "");
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err?.message || "Failed to upload builder portrait.",
+      });
+    } finally {
+      setUploadingPortrait(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F7F7F8] text-[#0B0C0E] pb-16">
@@ -580,7 +611,7 @@ export default function ChiefEditorStudio({
                       />
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8C93A3]">
                         Card tone:
                       </span>
@@ -600,29 +631,82 @@ export default function ChiefEditorStudio({
                         />
                       ))}
                     </div>
+
+                    {/* Optional Builder Portrait Upload (defaults to Builder's Google Auth photo) */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="card-ring inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-2.5 text-[12px] font-medium text-[#0B0C0E] hover:bg-[#FAFAFC] cursor-pointer">
+                        <UploadSimple size={14} weight="bold" />
+                        <span>
+                          {uploadingPortrait
+                            ? "Uploading…"
+                            : portraitUrl
+                              ? "Replace builder photo"
+                              : "Upload builder photo"}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/avif"
+                          onChange={handlePortraitUpload}
+                          disabled={uploadingPortrait}
+                          className="sr-only"
+                        />
+                      </label>
+                      {portraitUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setPortraitUrl("")}
+                          className="text-[11.5px] text-[#6B7280] hover:text-[#0B0C0E] cursor-pointer"
+                        >
+                          Use Google photo
+                        </button>
+                      ) : (
+                        <span className="text-[11.5px] text-[#8C93A3]">
+                          {activeBuilderObj?.avatarUrl
+                            ? "Using builder's Google photo"
+                            : "Defaults to builder's Google photo"}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Mini Live Discover Card Preview */}
                   <div className="md:col-span-5">
-                    <div className="relative flex h-[108px] flex-col justify-between overflow-hidden rounded-2xl bg-[#111214] p-3.5 text-white">
+                    <div className="relative flex h-[112px] items-end justify-between gap-2.5 overflow-hidden rounded-2xl bg-[#111214] p-3.5 text-white">
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none select-none font-glyph font-extrabold leading-none text-white/[0.06] absolute right-2 -bottom-2 text-[54px]"
+                        className="pointer-events-none select-none font-glyph font-extrabold leading-none text-white/[0.06] absolute left-2.5 bottom-0 text-[52px]"
                       >
                         {activeCampusObj?.short || "UNI"}
                       </span>
-                      <p className="line-clamp-2 font-title text-[13px] font-bold leading-snug text-white">
-                        “{quote || "Your spotlight quote previews here…"}”
-                      </p>
-                      <div className="flex items-center justify-between text-[11px] text-white/65">
-                        <span>
+                      <div className="relative z-10 flex h-full min-w-0 flex-1 flex-col justify-between">
+                        <p className="line-clamp-2 font-title text-[13px] font-bold leading-snug text-white">
+                          “{quote || "Your spotlight quote previews here…"}”
+                        </p>
+                        <span className="truncate text-[11px] text-white/65">
                           @{builderHandle || "builder"} ·{" "}
                           {activeCampusObj?.short || "CAMPUS"}
                         </span>
-                        <span
-                          className="h-5 w-5 rounded-md ring-1 ring-white/20"
-                          style={{ backgroundColor: portraitBg }}
-                        />
+                      </div>
+                      <div
+                        className="relative z-10 -mb-3.5 -mr-0.5 flex h-[80px] w-[66px] shrink-0 items-center justify-center overflow-hidden rounded-t-xl ring-1 ring-white/15"
+                        style={{ backgroundColor: portraitBg }}
+                      >
+                        {effectivePortraitUrl ? (
+                          <img
+                            src={effectivePortraitUrl}
+                            alt={activeBuilderObj?.name || builderHandle}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover object-top"
+                          />
+                        ) : (
+                          <span className="font-title text-[20px] font-bold text-white/90">
+                            {(
+                              activeBuilderObj?.initials ||
+                              builderHandle.slice(0, 2) ||
+                              "UB"
+                            ).toUpperCase()}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>

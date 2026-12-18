@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Plus } from "@phosphor-icons/react";
-import IllustratedAvatar, {
-  getAvatarPresetId,
-} from "@/components/ui/IllustratedAvatar";
+import Avatar from "@/components/ui/Avatar";
 import Pill from "@/components/ui/Pill";
 import LogoTile from "@/components/ui/LogoTile";
 import UpvoteButton from "@/components/ui/UpvoteButton";
@@ -132,11 +130,7 @@ export default function BuildersSpotlight({ builders = [] }) {
   if (orderedBuilders.length === 0 || !selected) {
     return (
       <div className="card-ring flex flex-col items-center justify-center rounded-3xl bg-white px-6 py-12 text-center">
-        <IllustratedAvatar
-          presetId={getAvatarPresetId("unibuilds")}
-          size="lg"
-          className="opacity-90"
-        />
+        <Avatar initials="UB" bg="#0B0C0E" size="lg" className="opacity-90" />
         <p className="mt-3.5 font-title text-[17px] font-bold text-[#0B0C0E]">
           Be the first featured builder
         </p>
@@ -154,8 +148,12 @@ export default function BuildersSpotlight({ builders = [] }) {
     );
   }
 
-  const selectedAvatarId =
-    selected.avatarId || getAvatarPresetId(selected.handle);
+  const resolveBuilderAvatar = (builder) =>
+    builder.avatarUrl ||
+    (hydrated && profile?.handle === builder.handle
+      ? profile.avatarUrl
+      : null);
+
   const isFromUsersCampus = Boolean(
     hydrated &&
       profile?.campusSlug &&
@@ -189,9 +187,8 @@ export default function BuildersSpotlight({ builders = [] }) {
       >
         {orderedBuilders.map((builder) => {
           const isSelected = builder.handle === selected.handle;
-          const presetId =
-            builder.avatarId || getAvatarPresetId(builder.handle);
           const firstName = builder.name.split(" ")[0];
+          const builderPhoto = resolveBuilderAvatar(builder);
 
           return (
             <button
@@ -230,8 +227,11 @@ export default function BuildersSpotlight({ builders = [] }) {
                 }`}
               >
                 <span className="flex h-full w-full items-center justify-center rounded-full bg-white p-[2px]">
-                  <IllustratedAvatar
-                    presetId={presetId}
+                  <Avatar
+                    src={builderPhoto}
+                    name={builder.name}
+                    initials={builder.initials}
+                    bg={builder.avatarBg}
                     size="lg"
                     className="!h-full !w-full"
                   />
@@ -270,7 +270,13 @@ export default function BuildersSpotlight({ builders = [] }) {
             <div className="space-y-4">
               {/* Identity Header */}
               <div className="flex items-start gap-3.5">
-                <IllustratedAvatar presetId={selectedAvatarId} size="lg" />
+                <Avatar
+                  src={resolveBuilderAvatar(selected)}
+                  name={selected.name}
+                  initials={selected.initials}
+                  bg={selected.avatarBg}
+                  size="lg"
+                />
 
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">

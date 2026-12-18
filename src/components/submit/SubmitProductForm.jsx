@@ -19,6 +19,7 @@ import {
   Storefront,
   Wrench,
   UsersThree,
+  Shapes,
 } from "@phosphor-icons/react";
 import {
   uploadProductLogo,
@@ -41,6 +42,7 @@ const PREVIEW_CATEGORY_ICONS = {
   commerce: Storefront,
   utilities: Wrench,
   social: UsersThree,
+  others: Shapes,
 };
 
 export default function SubmitProductForm({

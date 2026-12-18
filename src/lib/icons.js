@@ -11,6 +11,7 @@ import {
   Storefront,
   Wrench,
   UsersThree,
+  Shapes,
   ArrowUpRight,
   Users,
 } from "@phosphor-icons/react/dist/ssr";
@@ -22,6 +23,7 @@ export const CATEGORY_ICONS = {
   commerce: Storefront,
   utilities: Wrench,
   social: UsersThree,
+  others: Shapes,
 };
 
 export const NAV_ITEMS = [

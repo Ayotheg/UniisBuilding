@@ -8,6 +8,7 @@ export const VALID_CATEGORIES = new Set([
   "commerce",
   "utilities",
   "social",
+  "others",
 ]);
 
 export const ALLOWED_LOGO_TYPES = new Set([
