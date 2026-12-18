@@ -20,6 +20,7 @@ export default function UpvoteButton({
   // Local override once user interacts (null = follow server/initial state)
   const [override, setOverride] = useState(null);
   const [pending, setPending] = useState(false);
+  const [popKey, setPopKey] = useState(0);
 
   const upvoted = override ? override.upvoted : serverInitiallyUpvoted;
   const count = override
@@ -35,6 +36,7 @@ export default function UpvoteButton({
     const optimisticCount = Math.max(0, count + (nextUpvoted ? 1 : -1));
     const previousOverride = override;
     setOverride({ upvoted: nextUpvoted, count: optimisticCount });
+    setPopKey((k) => k + 1);
 
     if (!authenticated || !productSlug) {
       return;
@@ -88,7 +90,12 @@ export default function UpvoteButton({
         weight={upvoted ? "fill" : "regular"}
         className={upvoted ? "text-[#1D4ED8]" : "text-[#6B7280]"}
       />
-      <span>{count}</span>
+      <span
+        key={popKey}
+        className={popKey > 0 ? "inline-block animate-count-pop" : "inline-block"}
+      >
+        {count}
+      </span>
     </button>
   );
 }

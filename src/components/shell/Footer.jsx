@@ -10,7 +10,7 @@ const EXPLORE_LINKS = [
 ];
 
 const CONTRIBUTE_LINKS = [
-  { label: "Submit product", href: "/discover#submit" },
+  { label: "Submit product", href: "/submit" },
   { label: "Nominate a builder", href: "/discover#builders" },
   { label: "Add a campus", href: "/campuses" },
 ];

@@ -67,7 +67,7 @@ export default function TopBar() {
         {/* Right: Icon-Only Submit CTA (desktop) + Avatar link to /profile */}
         <div className="flex items-center gap-2.5">
           <Link
-            href="/discover#submit"
+            href="/submit"
             aria-label="Submit product"
             title="Submit product"
             className="group relative hidden md:inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B0C0E] text-white transition-colors duration-150 hover:bg-[#1E2026] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"

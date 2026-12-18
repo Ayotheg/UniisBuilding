@@ -21,7 +21,7 @@ export default function CampusHero({ campus }) {
         </Link>
 
         <Link
-          href="/discover#submit"
+          href={`/submit?campus=${campus.slug}`}
           className="hidden sm:inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-4 text-[13.5px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
         >
           <PlusSquare size={17} weight="regular" />
@@ -77,7 +77,7 @@ export default function CampusHero({ campus }) {
       {/* Mobile full-width Submit CTA */}
       <div className="sm:hidden">
         <Link
-          href="/discover#submit"
+          href={`/submit?campus=${campus.slug}`}
           className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0B0C0E] px-4 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
         >
           <PlusSquare size={18} weight="regular" />

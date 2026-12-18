@@ -14,6 +14,7 @@ import {
   Headset,
   Sparkle,
   PencilLine,
+  ShieldCheck,
   Check,
   X,
 } from "@phosphor-icons/react";
@@ -203,7 +204,33 @@ export default function ProfileView() {
           />
         </button>
 
-        {/* Prominent Chief Editor / Admin Banner Card when role is editor or admin */}
+        {/* Prominent Admin & Chief Editor Banners */}
+        {profile.role === "admin" && (
+          <Link
+            href="/admin"
+            className="group flex w-full items-center justify-between gap-3 rounded-2xl bg-[#111214] p-4 text-white transition-transform duration-150 hover:-translate-y-0.5"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-white">
+                <ShieldCheck size={20} weight="duotone" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-title text-[15px] font-bold tracking-[-0.015em] text-white">
+                  Open Admin Moderation
+                </p>
+                <p className="truncate text-[12px] text-white/65">
+                  Approve or reject submitted campus products
+                </p>
+              </div>
+            </div>
+            <CaretRight
+              size={17}
+              weight="bold"
+              className="shrink-0 text-white/65 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-white"
+            />
+          </Link>
+        )}
+
         {(profile.role === "editor" || profile.role === "admin") && (
           <Link
             href="/admin/stories"

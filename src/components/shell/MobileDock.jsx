@@ -14,7 +14,7 @@ const DOCK_ITEMS = [
   { key: "campuses", href: "/campuses", label: "Campuses", Icon: Buildings },
   {
     key: "submit",
-    href: "/discover#submit",
+    href: "/submit",
     label: "Submit",
     Icon: PlusSquare,
     emphasized: true,
@@ -32,9 +32,11 @@ export default function MobileDock() {
 
   const activeKey = pathname?.startsWith("/profile")
     ? null
-    : pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
-      ? "campuses"
-      : "discover";
+    : pathname?.startsWith("/submit")
+      ? "submit"
+      : pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
+        ? "campuses"
+        : "discover";
 
   return (
     <div
