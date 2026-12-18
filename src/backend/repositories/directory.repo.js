@@ -186,10 +186,7 @@ export async function fetchBuilders(campusSlug = null) {
 
 export async function fetchStories() {
   const supabase = createPublicSupabaseClient();
-  const { data, error } = await supabase
-    .from("stories")
-    .select(
-      `
+  const baseSelect = `
       id,
       slug,
       quote,
@@ -215,10 +212,24 @@ export async function fetchStories() {
         campuses ( slug, short, color ),
         builders:submitted_by ( name, handle )
       )
-    `
-    )
+    `;
+
+  let { data, error } = await supabase
+    .from("stories")
+    .select(`view_count, ${baseSelect}`)
     .eq("status", "published")
     .order("published_at", { ascending: false });
+
+  // Safe fallback if migration 0005 (`view_count`) hasn't been run yet
+  if (error && String(error.message || "").includes("view_count")) {
+    const retry = await supabase
+      .from("stories")
+      .select(baseSelect)
+      .eq("status", "published")
+      .order("published_at", { ascending: false });
+    data = retry.data;
+    error = retry.error;
+  }
 
   if (error) throw error;
 
@@ -235,11 +246,14 @@ export async function fetchStories() {
       title: s.title || null,
       contentMd: s.content_md || null,
       author: firstName,
+      authorFullName: builder.name || firstName,
+      builderHandle: builder.handle || null,
       campusShort: campus.short || "",
       campusSlug: campus.slug || "",
       campusColor: campus.color || "#0B0C0E",
       productSlug: prod?.slug || null,
       readTime: s.read_time || "4 min read",
+      views: typeof s.view_count === "number" ? s.view_count : 0,
       initials: builder.initials || firstName.slice(0, 2).toUpperCase(),
       portraitBg: s.portrait_bg || "#1F2937",
       product: prod,

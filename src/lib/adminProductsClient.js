@@ -1,15 +1,39 @@
 "use client";
 
 import { PRODUCTS } from "@/data/products";
+import { CAMPUSES } from "@/data/campuses";
 
 /**
- * Thin Client Bridge for Admin Product Moderation (`/admin`).
+ * Thin Client Bridge for Admin Product & Campus Moderation (`/admin`).
  * Aligns 1:1 with:
  * - `GET /api/admin/products?status=pending|approved|rejected|all`
  * - `PATCH /api/admin/products/[id]` `{ status: "approved" | "rejected" | "pending" }`
+ * - `GET /api/admin/campuses` & `POST /api/admin/campuses`
  */
 
 const LOCAL_MOD_KEY = "unibuilds.local_admin_products.v1";
+const LOCAL_CAMPUSES_KEY = "unibuilds.local_admin_campuses.v1";
+
+function readLocalMockCampuses() {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(LOCAL_CAMPUSES_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // Ignore
+  }
+  return CAMPUSES.map((c) => ({
+    id: `mock-campus-${c.slug}`,
+    slug: c.slug,
+    short: c.short,
+    name: c.name,
+    city: c.city,
+    state: c.state,
+    tagline: c.tagline,
+    color: c.color,
+    is_approved: true,
+  }));
+}
 
 function readLocalMockQueue() {
   if (typeof window === "undefined") return [];
@@ -103,4 +127,77 @@ export async function moderateAdminProduct(id, nextStatus) {
   }
 
   return { mode: "supabase", product: data.product };
+}
+
+export async function fetchAdminCampuses() {
+  const res = await fetch("/api/admin/campuses", {
+    method: "GET",
+    credentials: "same-origin",
+  });
+
+  if (res.status === 503) {
+    return { mode: "mock", campuses: readLocalMockCampuses() };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data?.error || "Unable to fetch campuses");
+    err.status = res.status;
+    throw err;
+  }
+
+  return { mode: "supabase", campuses: data.campuses || [] };
+}
+
+export async function saveAdminCampus(payload) {
+  const res = await fetch("/api/admin/campuses", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (res.status === 503) {
+    const list = readLocalMockCampuses();
+    let updatedList;
+    if (payload.id) {
+      updatedList = list.map((c) =>
+        c.id === payload.id ? { ...c, is_approved: payload.isApproved } : c
+      );
+    } else {
+      const slug = (payload.short || payload.name)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-");
+      const entry = {
+        id: `mock-campus-${slug}`,
+        slug,
+        short: payload.short.toUpperCase(),
+        name: payload.name,
+        city: payload.city || "Nigeria",
+        state: payload.state || "Campus",
+        tagline: payload.tagline || "Student-built campus innovation",
+        color: payload.color || "#0B0C0E",
+        is_approved: true,
+      };
+      updatedList = [entry, ...list.filter((c) => c.slug !== slug)];
+    }
+    try {
+      window.localStorage.setItem(
+        LOCAL_CAMPUSES_KEY,
+        JSON.stringify(updatedList)
+      );
+    } catch {
+      // Ignore
+    }
+    return { mode: "mock", campuses: updatedList };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data?.error || "Failed to save campus");
+    err.status = res.status;
+    throw err;
+  }
+
+  return { mode: "supabase", campus: data.campus };
 }

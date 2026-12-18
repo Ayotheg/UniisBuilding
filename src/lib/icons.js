@@ -35,7 +35,7 @@ export const DOCK_ITEMS = [
   { href: "/discover", label: "Discover", icon: Compass, key: "discover" },
   { href: "/campuses", label: "Campuses", icon: Buildings, key: "campuses" },
   {
-    href: "/discover#submit",
+    href: "/submit",
     label: "Submit",
     icon: PlusSquare,
     key: "submit",

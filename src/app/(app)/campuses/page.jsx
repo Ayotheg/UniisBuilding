@@ -18,7 +18,7 @@ export default async function CampusesPage() {
         title="Campuses"
         subtitle="Every university has its own directory of live student-built products"
         actionLabel="Put your campus on the map"
-        actionHref="/discover#submit"
+        actionHref="/submit?newCampus=1"
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

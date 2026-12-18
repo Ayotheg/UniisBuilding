@@ -133,7 +133,7 @@ export default function CampusEcosystem({ campus, builders = [] }) {
 
             {/* Subtle claim footer row */}
             <Link
-              href="/discover#submit"
+              href={`/submit?campus=${campus.slug}`}
               className="group flex items-center justify-between gap-2 bg-[#FAFAFC]/70 px-4 py-2.5 text-[12.5px] font-medium text-[#6B7280] transition-colors duration-150 hover:bg-[#FAFAFC] hover:text-[#0B0C0E]"
             >
               <span>Building something at {campus.short}?</span>
@@ -158,7 +158,7 @@ export default function CampusEcosystem({ campus, builders = [] }) {
               board.
             </p>
             <Link
-              href="/discover#submit"
+              href={`/submit?campus=${campus.slug}`}
               className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-3.5 text-[12.5px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026]"
             >
               <Plus size={14} weight="bold" />
@@ -230,7 +230,7 @@ export default function CampusEcosystem({ campus, builders = [] }) {
 
           {/* Subtle add-community footer row */}
           <Link
-            href="/discover#submit"
+            href={`/submit?campus=${campus.slug}`}
             className="group flex items-center justify-between gap-2 bg-[#FAFAFC]/70 px-4 py-2.5 text-[12.5px] font-medium text-[#6B7280] transition-colors duration-150 hover:bg-[#FAFAFC] hover:text-[#0B0C0E]"
           >
             <span>Lead a student club?</span>

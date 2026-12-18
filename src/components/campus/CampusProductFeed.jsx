@@ -75,7 +75,7 @@ export default function CampusProductFeed({
           </p>
           <div className="mt-5">
             <Link
-              href="/discover#submit"
+              href={`/submit?campus=${campusShort.toLowerCase()}`}
               className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-4 text-[13.5px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
             >
               <span>Be the first</span>

@@ -56,7 +56,7 @@ export default function LeaderboardTable({ campuses, metric, startRank = 4 }) {
 
         {/* Final dashed CTA row */}
         <Link
-          href="/campuses"
+          href="/submit?newCampus=1"
           className="group flex h-16 items-center justify-between gap-4 border-t border-dashed border-[#E2E4E9] bg-[#FAFAFC]/60 px-4 sm:px-5 text-[14px] font-medium text-[#3F4450] transition-colors duration-150 hover:bg-[#FAFAFC] hover:text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1D4ED8]"
         >
           <span>Put your campus on the map</span>

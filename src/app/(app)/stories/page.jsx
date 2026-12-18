@@ -3,6 +3,7 @@ import { ArrowUpRight } from "@/lib/icons";
 import { getStories } from "@/lib/queries";
 import SectionHeader from "@/components/ui/SectionHeader";
 import Pill from "@/components/ui/Pill";
+import StoryViewCounter from "@/components/stories/StoryViewCounter";
 
 export const metadata = {
   title: "Top Builder Stories",
@@ -30,9 +31,18 @@ export default async function StoriesIndexPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <Pill dotColor={story.campusColor}>{story.campusShort}</Pill>
-                <span className="font-mono text-[11px] text-[#8C93A3]">
-                  {story.readTime}
-                </span>
+                <div className="flex items-center gap-2.5">
+                  <StoryViewCounter
+                    slug={story.slug}
+                    initialViews={story.views ?? 0}
+                  />
+                  <span className="text-[#D5D8E0]" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="font-mono text-[11px] text-[#8C93A3]">
+                    {story.readTime}
+                  </span>
+                </div>
               </div>
 
               <h2 className="font-title text-[19px] font-bold leading-snug tracking-[-0.025em] text-[#0B0C0E] group-hover:text-[#1D4ED8] transition-colors duration-150">

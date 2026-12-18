@@ -12,14 +12,22 @@ import {
   CheckCircle,
   WarningCircle,
   ClockCounterClockwise,
+  Plus,
 } from "@phosphor-icons/react";
 import SegmentedNav from "@/components/shell/SegmentedNav";
 import LogoTile from "@/components/ui/LogoTile";
 import {
   fetchAdminProducts,
   moderateAdminProduct,
+  fetchAdminCampuses,
+  saveAdminCampus,
 } from "@/lib/adminProductsClient";
 import { signInWithGoogle } from "@/lib/authClient";
+
+const SECTION_TABS = [
+  { key: "products", label: "Products" },
+  { key: "campuses", label: "Universities" },
+];
 
 const STATUS_TABS = [
   { key: "pending", label: "Pending" },
@@ -28,14 +36,34 @@ const STATUS_TABS = [
   { key: "all", label: "All" },
 ];
 
+const CAMPUS_COLORS = [
+  "#6D28D9",
+  "#1D4ED8",
+  "#059669",
+  "#991B1B",
+  "#B45309",
+  "#0B0C0E",
+];
+
 export default function AdminModerationQueue() {
+  const [section, setSection] = useState("products"); // "products" | "campuses"
   const [statusFilter, setStatusFilter] = useState("pending");
   const [products, setProducts] = useState([]);
+  const [campuses, setCampuses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState("loading"); // "loading" | "supabase" | "mock" | "unauthorized" | "forbidden"
   const [authMsg, setAuthMsg] = useState("");
   const [busyId, setBusyId] = useState(null);
   const [toast, setToast] = useState(null);
+
+  // Add University quick form state
+  const [campusName, setCampusName] = useState("");
+  const [campusShort, setCampusShort] = useState("");
+  const [campusCity, setCampusCity] = useState("");
+  const [campusState, setCampusState] = useState("");
+  const [campusTagline, setCampusTagline] = useState("");
+  const [campusColor, setCampusColor] = useState("#1D4ED8");
+  const [savingCampus, setSavingCampus] = useState(false);
 
   const loadQueue = useCallback(async (tab) => {
     setLoading(true);
@@ -62,9 +90,100 @@ export default function AdminModerationQueue() {
     }
   }, []);
 
+  const loadCampuses = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetchAdminCampuses();
+      setMode(res.mode);
+      setCampuses(res.campuses);
+    } catch (err) {
+      if (err?.status === 401) {
+        setMode("unauthorized");
+        setAuthMsg(err.message);
+      } else if (err?.status === 403) {
+        setMode("forbidden");
+        setAuthMsg(err.message);
+      } else {
+        setToast({
+          type: "err",
+          text: err?.message || "Failed to load universities",
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    loadQueue(statusFilter);
-  }, [statusFilter, loadQueue]);
+    if (section === "campuses") {
+      loadCampuses();
+    } else {
+      loadQueue(statusFilter);
+    }
+  }, [section, statusFilter, loadQueue, loadCampuses]);
+
+  const handleCreateCampus = async (e) => {
+    e.preventDefault();
+    setToast(null);
+    if (campusName.trim().length < 3 || !campusShort.trim()) {
+      setToast({
+        type: "err",
+        text: "Enter the university full name and short acronym (e.g. Babcock University, BU).",
+      });
+      return;
+    }
+    setSavingCampus(true);
+    try {
+      await saveAdminCampus({
+        name: campusName.trim(),
+        short: campusShort.trim().toUpperCase(),
+        city: campusCity.trim(),
+        state: campusState.trim(),
+        tagline: campusTagline.trim(),
+        color: campusColor,
+        isApproved: true,
+      });
+      setToast({
+        type: "ok",
+        text: `${campusShort.trim().toUpperCase()} added and live on UniBuilds!`,
+      });
+      setCampusName("");
+      setCampusShort("");
+      setCampusCity("");
+      setCampusState("");
+      setCampusTagline("");
+      await loadCampuses();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not add university",
+      });
+    } finally {
+      setSavingCampus(false);
+    }
+  };
+
+  const handleToggleCampus = async (campus, nextApproved) => {
+    setBusyId(campus.id);
+    setToast(null);
+    try {
+      await saveAdminCampus({ id: campus.id, isApproved: nextApproved });
+      setToast({
+        type: "ok",
+        text: nextApproved
+          ? `${campus.short} is now live at /campus/${campus.slug}!`
+          : `${campus.short} hidden from public directory.`,
+      });
+      await loadCampuses();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not update university",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleModerate = async (product, nextStatus) => {
     setBusyId(product.id);
@@ -168,25 +287,41 @@ export default function AdminModerationQueue() {
       </header>
 
       <div className="mx-auto max-w-4xl space-y-5 px-4 pt-6 sm:px-6">
-        {/* Heading + Status Filter Tabs */}
+        {/* Top Section Switch: Products | Universities */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-title text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] text-[#0B0C0E]">
-              Product submissions
+              {section === "campuses" ? "Universities" : "Product submissions"}
             </h1>
             <p className="mt-0.5 text-[13.5px] text-[#6B7280]">
-              Approve live campus products to publish them to the directory &
-              leaderboard.
+              {section === "campuses"
+                ? "Add new schools (like Babcock, UNIBEN, UNILORIN) or approve student campus requests."
+                : "Approve live campus products to publish them to the directory & leaderboard."}
             </p>
           </div>
 
           <SegmentedNav
-            items={STATUS_TABS}
-            activeKey={statusFilter}
-            onChange={setStatusFilter}
-            ariaLabel="Filter submissions by status"
+            items={SECTION_TABS}
+            activeKey={section}
+            onChange={(next) => {
+              setToast(null);
+              setSection(next);
+            }}
+            ariaLabel="Admin section"
           />
         </div>
+
+        {/* Product Status Tabs (only in Products section) */}
+        {section === "products" && (
+          <div>
+            <SegmentedNav
+              items={STATUS_TABS}
+              activeKey={statusFilter}
+              onChange={setStatusFilter}
+              ariaLabel="Filter submissions by status"
+            />
+          </div>
+        )}
 
         {/* Feedback Toast */}
         {toast && (
@@ -206,8 +341,153 @@ export default function AdminModerationQueue() {
           </div>
         )}
 
-        {/* Queue List */}
-        {loading ? (
+        {/* Campuses Section: Add University Form + All Campuses List */}
+        {section === "campuses" ? (
+          <div className="space-y-5">
+            <form
+              onSubmit={handleCreateCampus}
+              className="card-ring rounded-3xl bg-white p-5 space-y-4"
+            >
+              <p className="font-title text-[16px] font-bold text-[#0B0C0E]">
+                Add a new university
+              </p>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Full name (e.g. Babcock University)"
+                  value={campusName}
+                  onChange={(e) => setCampusName(e.target.value)}
+                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] sm:col-span-2 focus:border-[#0B0C0E] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  required
+                  maxLength={12}
+                  placeholder="Short (e.g. BU)"
+                  value={campusShort}
+                  onChange={(e) => setCampusShort(e.target.value.toUpperCase())}
+                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] font-semibold uppercase text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <input
+                  type="text"
+                  placeholder="City (e.g. Ilishan-Remo)"
+                  value={campusCity}
+                  onChange={(e) => setCampusCity(e.target.value)}
+                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="State (e.g. Ogun)"
+                  value={campusState}
+                  onChange={(e) => setCampusState(e.target.value)}
+                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Motto / tagline (optional)"
+                  value={campusTagline}
+                  onChange={(e) => setCampusTagline(e.target.value)}
+                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8C93A3]">
+                    Dot color:
+                  </span>
+                  {CAMPUS_COLORS.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setCampusColor(hex)}
+                      aria-label={`Select color ${hex}`}
+                      className={`h-5 w-5 rounded-full cursor-pointer ${
+                        campusColor === hex
+                          ? "ring-2 ring-[#0B0C0E] ring-offset-2"
+                          : "opacity-75 hover:opacity-100"
+                      }`}
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingCampus}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-4 text-[13px] font-medium text-white hover:bg-[#1E2026] disabled:opacity-50 cursor-pointer"
+                >
+                  <Plus size={14} weight="bold" />
+                  <span>{savingCampus ? "Adding…" : "Add University"}</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Campus Directory List */}
+            <div className="card-ring divide-y divide-[#F0F1F4] overflow-hidden rounded-3xl bg-white">
+              {campuses.map((c) => {
+                const isBusy = busyId === c.id;
+                return (
+                  <div
+                    key={c.id || c.slug}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: c.color || "#0B0C0E" }}
+                        />
+                        <span className="font-glyph text-[15px] font-extrabold text-[#0B0C0E]">
+                          {c.short}
+                        </span>
+                        <span className="truncate text-[13.5px] font-medium text-[#3F4450]">
+                          {c.name}
+                        </span>
+                        {!c.is_approved && (
+                          <span className="rounded-full bg-[#1D4ED8]/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-[#1D4ED8]">
+                            Pending
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[12px] text-[#8C93A3]">
+                        /campus/{c.slug} · {c.city}, {c.state}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      {c.is_approved ? (
+                        <Link
+                          href={`/campus/${c.slug}`}
+                          className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#F4F5F8] px-3 text-[12px] font-medium text-[#3F4450] hover:text-[#0B0C0E]"
+                        >
+                          <span>View</span>
+                          <ArrowUpRight size={13} weight="bold" />
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleToggleCampus(c, true)}
+                          className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#059669] px-3 text-[12px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
+                        >
+                          <Check size={13} weight="bold" />
+                          <span>{isBusy ? "Approving…" : "Approve"}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : /* Queue List */
+        loading ? (
           <div className="space-y-3">
             {[0, 1, 2].map((i) => (
               <div
@@ -270,6 +550,12 @@ export default function AdminModerationQueue() {
                           >
                             {product.status}
                           </span>
+
+                          {product.campuses?.is_approved === false && (
+                            <span className="rounded-full bg-[#B45309]/12 px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-[#B45309]">
+                              New Campus
+                            </span>
+                          )}
                         </div>
 
                         <p className="text-[13.5px] text-[#3F4450]">

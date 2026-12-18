@@ -56,14 +56,19 @@ export async function submitProduct(supabase, user, payload) {
       : "";
   const liveUrl = normalizeHttpUrl(payload?.liveUrl || payload?.url);
 
+  const newCampus =
+    payload?.newCampus && typeof payload.newCampus === "object"
+      ? payload.newCampus
+      : null;
+
   if (!name || name.length < 2 || name.length > 80) {
     return { error: "Product name must be between 2 and 80 characters.", status: 400 };
   }
   if (!tagline || tagline.length < 6 || tagline.length > 160) {
     return { error: "Tagline must be between 6 and 160 characters.", status: 400 };
   }
-  if (!campusSlug) {
-    return { error: "Please select a campus.", status: 400 };
+  if (!campusSlug && !newCampus?.name) {
+    return { error: "Please select a campus or enter your university name.", status: 400 };
   }
   if (!VALID_CATEGORIES.has(category)) {
     return {
@@ -75,14 +80,77 @@ export async function submitProduct(supabase, user, payload) {
     return { error: "Please provide a valid http(s) live URL.", status: 400 };
   }
 
-  const { data: campus, error: campusErr } = await supabase
-    .from("campuses")
-    .select("id, slug, short")
-    .eq("slug", campusSlug)
-    .eq("is_approved", true)
-    .maybeSingle();
+  let campus = null;
 
-  if (campusErr) throw campusErr;
+  if (newCampus?.name) {
+    const reqName = String(newCampus.name).trim().slice(0, 120);
+    const reqShortRaw = String(newCampus.short || "").trim().toUpperCase();
+    const reqShort = (
+      reqShortRaw ||
+      reqName
+        .split(/\s+/)
+        .map((w) => w[0])
+        .join("")
+        .toUpperCase()
+    ).slice(0, 12);
+    const reqSlug = slugify(reqShort || reqName);
+    const reqCity = String(newCampus.city || "").trim().slice(0, 60) || "Nigeria";
+    const reqState = String(newCampus.state || "").trim().slice(0, 60) || "Campus";
+
+    if (reqName.length < 3 || !reqSlug) {
+      return {
+        error: "Please enter a valid university name and short acronym (e.g. Babcock University, BU).",
+        status: 400,
+      };
+    }
+
+    // Check if campus already exists (approved or already pending)
+    const { data: existingCampus } = await supabase
+      .from("campuses")
+      .select("id, slug, short")
+      .eq("slug", reqSlug)
+      .maybeSingle();
+
+    if (existingCampus) {
+      campus = existingCampus;
+    } else {
+      const { data: createdCampus, error: createCampusErr } = await supabase
+        .from("campuses")
+        .insert({
+          slug: reqSlug,
+          short: reqShort,
+          name: reqName,
+          city: reqCity,
+          state: reqState,
+          tagline: "Student-built campus innovation",
+          color: "#0B0C0E",
+          is_approved: false,
+        })
+        .select("id, slug, short")
+        .single();
+
+      if (createCampusErr) {
+        return {
+          error:
+            createCampusErr.message ||
+            "Could not register new university. Ask an admin to add it in /admin.",
+          status: 400,
+        };
+      }
+      campus = createdCampus;
+    }
+  } else {
+    const { data: foundCampus, error: campusErr } = await supabase
+      .from("campuses")
+      .select("id, slug, short")
+      .eq("slug", campusSlug)
+      .eq("is_approved", true)
+      .maybeSingle();
+
+    if (campusErr) throw campusErr;
+    campus = foundCampus;
+  }
+
   if (!campus) {
     return { error: "Selected campus was not found.", status: 404 };
   }

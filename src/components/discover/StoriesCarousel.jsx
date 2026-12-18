@@ -11,6 +11,7 @@ import {
 import LogoTile from "@/components/ui/LogoTile";
 import UpvoteButton from "@/components/ui/UpvoteButton";
 import Pill from "@/components/ui/Pill";
+import StoryViewCounter from "@/components/stories/StoryViewCounter";
 import { useUserProfile } from "@/lib/userProfileStore";
 
 const STORY_DURATION_MS = 5000;
@@ -193,6 +194,12 @@ export default function StoriesCarousel({ stories = [] }) {
                 >
                   {active.readTime}
                 </Link>
+                <span aria-hidden="true">·</span>
+                <StoryViewCounter
+                  slug={active.slug}
+                  initialViews={active.views ?? 0}
+                  tone="dark-card"
+                />
               </div>
             </div>
 

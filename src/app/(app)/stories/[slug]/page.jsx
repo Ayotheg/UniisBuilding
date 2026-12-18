@@ -8,6 +8,7 @@ import IllustratedAvatar, {
 import LogoTile from "@/components/ui/LogoTile";
 import UpvoteButton from "@/components/ui/UpvoteButton";
 import Pill from "@/components/ui/Pill";
+import StoryViewCounter from "@/components/stories/StoryViewCounter";
 
 /**
  * Strip unsafe script/iframe tags and inline event handlers from stored HTML
@@ -86,13 +87,22 @@ export default async function StoryDetailPage({ params }) {
           <span>All stories</span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <Link href={`/campus/${story.campusSlug}`}>
             <Pill dotColor={story.campusColor}>{story.campusShort}</Pill>
           </Link>
           <span className="font-mono text-[11.5px] text-[#8C93A3]">
             {story.readTime}
           </span>
+          <span className="text-[#CBD0DC]" aria-hidden="true">
+            ·
+          </span>
+          <StoryViewCounter
+            slug={story.slug}
+            initialViews={story.views ?? 0}
+            track={true}
+            showLabel={true}
+          />
         </div>
       </div>
 

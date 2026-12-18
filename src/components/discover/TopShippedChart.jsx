@@ -299,7 +299,7 @@ export default function TopShippedChart({
           </p>
           <div className="pt-1">
             <Link
-              href="/campuses"
+              href="/submit"
               className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-4 text-[13.5px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026]"
             >
               <PlusSquare size={16} weight="regular" />

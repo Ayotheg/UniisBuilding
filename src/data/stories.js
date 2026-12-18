@@ -12,6 +12,7 @@ export const STORIES = [
     readTime: "4 min read",
     initials: "AO",
     portraitBg: "#1F2937",
+    views: 1240,
     publishedAt: "2026-12-10T09:00:00Z",
     contentMd: `
       <p>Every resumption week at the Federal University of Technology, Akure (FUTA), hundreds of 100-level students stand outside SEET and SAAT corridors asking the same question: <em>“Please where is ETF Hall?”</em></p>
@@ -41,6 +42,7 @@ export const STORIES = [
     readTime: "3 min read",
     initials: "TB",
     portraitBg: "#1E3A8A",
+    views: 892,
     publishedAt: "2026-12-08T14:00:00Z",
     contentMd: `
       <p>Before exams at Obafemi Awolowo University (OAU), half of every hostel group chat turns into one repeated message: <em>“Is there light in Angola?” “What of SUB?”</em></p>
@@ -65,6 +67,7 @@ export const STORIES = [
     readTime: "5 min read",
     initials: "ZB",
     portraitBg: "#064E3B",
+    views: 645,
     publishedAt: "2026-12-05T11:30:00Z",
     contentMd: `
       <p>Sharing a hostel room or off-campus flat around Akoka means constantly splitting water, generator fuel, Wi-Fi subscriptions, and shared groceries—usually tracked in forgotten notes apps until someone feels shortchanged.</p>
@@ -87,6 +90,7 @@ export const STORIES = [
     readTime: "4 min read",
     initials: "SA",
     portraitBg: "#27272A",
+    views: 518,
     publishedAt: "2026-12-02T16:00:00Z",
     contentMd: `
       <p>Paying departmental and association dues used to mean standing in long queues with paper tellers and waiting days for a financial secretary to stamp a receipt booklet.</p>

@@ -40,7 +40,7 @@ export async function listModerationProducts(supabase, statusFilter = "pending")
       status,
       created_at,
       approved_at,
-      campuses ( id, slug, short, name ),
+      campuses ( id, slug, short, name, is_approved ),
       builders:submitted_by ( id, name, handle )
     `
     )
@@ -75,7 +75,7 @@ export async function moderateProduct(supabase, productId, nextStatus) {
       status,
       approved_at,
       submitted_by,
-      campuses ( slug, short ),
+      campuses ( id, slug, short, is_approved ),
       builders:submitted_by ( id, notify_approvals )
     `
     )
@@ -84,6 +84,18 @@ export async function moderateProduct(supabase, productId, nextStatus) {
   if (updErr) throw updErr;
   if (!updated) {
     return { error: "Product not found", status: 404 };
+  }
+
+  // If this product came from a newly requested university, approve the university too!
+  if (
+    nextStatus === "approved" &&
+    updated.campuses?.id &&
+    updated.campuses?.is_approved === false
+  ) {
+    await supabase
+      .from("campuses")
+      .update({ is_approved: true })
+      .eq("id", updated.campuses.id);
   }
 
   // Record in-app approval notification (deduplicated) when approved
@@ -195,4 +207,92 @@ export async function createOrUpdateStory(supabase, authorBuilder, payload) {
 
   if (upsertErr) throw upsertErr;
   return { status: 200, story };
+}
+
+export async function listAdminCampuses(supabase) {
+  const { data, error } = await supabase
+    .from("campuses")
+    .select(
+      "id, slug, short, name, city, state, tagline, color, is_approved, created_at"
+    )
+    .order("is_approved", { ascending: true })
+    .order("name", { ascending: true });
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function upsertAdminCampus(supabase, payload) {
+  // Fast approval toggle by campus ID
+  if (payload?.id && typeof payload?.isApproved === "boolean") {
+    const { data, error } = await supabase
+      .from("campuses")
+      .update({ is_approved: payload.isApproved })
+      .eq("id", payload.id)
+      .select(
+        "id, slug, short, name, city, state, tagline, color, is_approved"
+      )
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) return { error: "Campus not found", status: 404 };
+    return { status: 200, campus: data };
+  }
+
+  const name = typeof payload?.name === "string" ? payload.name.trim() : "";
+  const short =
+    typeof payload?.short === "string"
+      ? payload.short.trim().toUpperCase().slice(0, 12)
+      : "";
+  const slug = (short || name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  const city =
+    typeof payload?.city === "string" && payload.city.trim()
+      ? payload.city.trim().slice(0, 60)
+      : "Nigeria";
+  const state =
+    typeof payload?.state === "string" && payload.state.trim()
+      ? payload.state.trim().slice(0, 60)
+      : "Campus";
+  const tagline =
+    typeof payload?.tagline === "string" && payload.tagline.trim()
+      ? payload.tagline.trim().slice(0, 140)
+      : "Student-built campus innovation";
+  const color =
+    typeof payload?.color === "string" && /^#[0-9a-f]{3,8}$/i.test(payload.color.trim())
+      ? payload.color.trim()
+      : "#0B0C0E";
+
+  if (name.length < 3 || !short || !slug) {
+    return {
+      error: "University full name and short acronym are required.",
+      status: 400,
+    };
+  }
+
+  const { data: campus, error } = await supabase
+    .from("campuses")
+    .upsert(
+      {
+        slug,
+        short,
+        name,
+        city,
+        state,
+        tagline,
+        color,
+        is_approved: payload?.isApproved !== false,
+      },
+      { onConflict: "slug" }
+    )
+    .select(
+      "id, slug, short, name, city, state, tagline, color, is_approved"
+    )
+    .single();
+
+  if (error) throw error;
+  return { status: 200, campus };
 }

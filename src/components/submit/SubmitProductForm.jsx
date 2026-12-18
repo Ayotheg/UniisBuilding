@@ -42,13 +42,18 @@ export default function SubmitProductForm({
   const fileInputRef = useRef(null);
 
   const queryCampus = searchParams.get("campus") || "";
+  const queryNewCampus = searchParams.get("newCampus") === "1";
 
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
   const [liveUrl, setLiveUrl] = useState("");
   const [campusSlug, setCampusSlug] = useState(
-    queryCampus || campuses[0]?.slug || "futa"
+    queryNewCampus ? "__other__" : queryCampus || campuses[0]?.slug || "futa"
   );
+  const [newCampusName, setNewCampusName] = useState("");
+  const [newCampusShort, setNewCampusShort] = useState("");
+  const [newCampusCity, setNewCampusCity] = useState("");
+  const [newCampusState, setNewCampusState] = useState("");
   const [category, setCategory] = useState(categories[0]?.slug || "utilities");
   const [altTo, setAltTo] = useState("");
   const [description, setDescription] = useState("");
@@ -63,16 +68,16 @@ export default function SubmitProductForm({
   const [needsAuth, setNeedsAuth] = useState(false);
   const [submittedProduct, setSubmittedProduct] = useState(null);
 
-  // Sync default campus from user's captured school once hydrated (unless URL passed ?campus=)
+  // Sync default campus from user's captured school once hydrated (unless URL passed ?campus= or ?newCampus=1)
   useEffect(() => {
-    if (!hydrated || queryCampus) return;
+    if (!hydrated || queryCampus || queryNewCampus) return;
     if (
       profile?.campusSlug &&
       campuses.some((c) => c.slug === profile.campusSlug)
     ) {
       setCampusSlug(profile.campusSlug);
     }
-  }, [hydrated, profile?.campusSlug, queryCampus, campuses]);
+  }, [hydrated, profile?.campusSlug, queryCampus, queryNewCampus, campuses]);
 
   const handleLogoSelected = async (e) => {
     const file = e.target.files?.[0];
@@ -141,12 +146,26 @@ export default function SubmitProductForm({
       return;
     }
 
+    const isNewCampus = campusSlug === "__other__";
+    if (isNewCampus && newCampusName.trim().length < 3) {
+      setErrorMsg("Enter your university's full name (e.g. Babcock University).");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await submitProduct({
         name: trimmedName,
         tagline: trimmedTagline,
-        campusSlug,
+        campusSlug: isNewCampus ? "" : campusSlug,
+        newCampus: isNewCampus
+          ? {
+              name: newCampusName.trim(),
+              short: newCampusShort.trim(),
+              city: newCampusCity.trim(),
+              state: newCampusState.trim(),
+            }
+          : undefined,
         category,
         liveUrl: normalizedUrl,
         altTo: altTo.trim() || undefined,
@@ -158,10 +177,15 @@ export default function SubmitProductForm({
       setSubmittedProduct(
         res.product || {
           name: trimmedName,
-          campusSlug,
-          campusShort:
-            campuses.find((c) => c.slug === campusSlug)?.short ||
-            campusSlug.toUpperCase(),
+          campusSlug: isNewCampus
+            ? (newCampusShort.trim() || newCampusName.trim())
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+            : campusSlug,
+          campusShort: isNewCampus
+            ? (newCampusShort.trim() || newCampusName.trim()).toUpperCase()
+            : campuses.find((c) => c.slug === campusSlug)?.short ||
+              campusSlug.toUpperCase(),
         }
       );
     } catch (err) {
@@ -233,7 +257,27 @@ export default function SubmitProductForm({
     );
   }
 
-  const activeCampus = campuses.find((c) => c.slug === campusSlug);
+  const isNewCampus = campusSlug === "__other__";
+  const activeCampus = isNewCampus
+    ? {
+        slug: (newCampusShort.trim() || newCampusName.trim() || "your-campus")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, ""),
+        short: (
+          newCampusShort.trim() ||
+          newCampusName
+            .trim()
+            .split(/\s+/)
+            .map((w) => w[0])
+            .join("") ||
+          "NEW"
+        )
+          .toUpperCase()
+          .slice(0, 10),
+        color: "#0B0C0E",
+      }
+    : campuses.find((c) => c.slug === campusSlug);
   const activeCategoryObj = categories.find((c) => c.slug === category);
   const PreviewCatIcon = PREVIEW_CATEGORY_ICONS[category] || Wrench;
   const previewName = name.trim() || "Your Product";
@@ -461,6 +505,7 @@ export default function SubmitProductForm({
                     {c.short} — {c.name}
                   </option>
                 ))}
+                <option value="__other__">+ My university isn’t listed</option>
               </select>
             </label>
 
@@ -481,6 +526,76 @@ export default function SubmitProductForm({
               </select>
             </label>
           </div>
+
+          {/* Unlisted University Details (when "+ My university isn't listed" is selected) */}
+          {isNewCampus && (
+            <div className="rounded-2xl border border-[#E2E4E9] bg-[#FAFAFC] p-3.5 space-y-3">
+              <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#525866]">
+                Put a new university on UniBuilds
+              </p>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label className="block space-y-1 sm:col-span-2">
+                  <span className="text-[12px] font-medium text-[#525866]">
+                    University full name *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Babcock University"
+                    value={newCampusName}
+                    onChange={(e) => setNewCampusName(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[12px] font-medium text-[#525866]">
+                    Short name *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    maxLength={12}
+                    placeholder="e.g. BU"
+                    value={newCampusShort}
+                    onChange={(e) =>
+                      setNewCampusShort(e.target.value.toUpperCase())
+                    }
+                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] font-semibold uppercase text-[#0B0C0E] placeholder:font-normal placeholder:normal-case placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block space-y-1">
+                  <span className="text-[12px] font-medium text-[#525866]">
+                    City (optional)
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="e.g. Ilishan-Remo"
+                    value={newCampusCity}
+                    onChange={(e) => setNewCampusCity(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[12px] font-medium text-[#525866]">
+                    State (optional)
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="e.g. Ogun"
+                    value={newCampusState}
+                    onChange={(e) => setNewCampusState(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
 
           <label className="block space-y-1.5">
             <span className="text-[13px] font-medium text-[#3F4450]">
@@ -534,7 +649,7 @@ export default function SubmitProductForm({
           <div className="rounded-3xl border border-[#E8E9EF] bg-[#F1F2F6]/80 p-4 space-y-3">
             <div className="flex items-center justify-between px-1">
               <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#8C93A3]">
-                Live Preview · /campus/{campusSlug}
+                Live Preview · /campus/{activeCampus?.slug || "campus"}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-[#3F4450]">
                 <span
@@ -731,7 +846,7 @@ export default function SubmitProductForm({
               <li>
                 Once approved, it appears immediately on{" "}
                 <span className="font-mono text-[11.5px] text-[#3F4450]">
-                  /campus/{campusSlug}
+                  /campus/{activeCampus?.slug || "campus"}
                 </span>{" "}
                 and boosts your university’s leaderboard rank.
               </li>

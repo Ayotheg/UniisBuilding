@@ -144,7 +144,7 @@ export default function BuildersSpotlight({ builders = [] }) {
           Submit a live campus product to claim your builder spotlight here.
         </p>
         <Link
-          href="/campuses"
+          href="/submit"
           className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-4 text-[13.5px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026]"
         >
           <Plus size={15} weight="bold" />
