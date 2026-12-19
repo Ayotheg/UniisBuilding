@@ -160,11 +160,47 @@ export async function PATCH(request) {
       );
     }
 
-    revalidateTag("directory", "max");
+    revalidateTag("directory", { expire: 0 });
     return NextResponse.json({ ok: true, community: updated });
   } catch (err) {
     return NextResponse.json(
       { error: err?.message || "Failed to moderate community" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ ok: true, mode: "mock", deleted: true });
+  }
+
+  try {
+    const supabase = await createServerSupabaseClient();
+    const gate = await requireRole(supabase, ["admin"]);
+    if (gate.error) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const id = body?.id;
+    if (!id) {
+      return NextResponse.json(
+        { error: "Community id is required." },
+        { status: 400 }
+      );
+    }
+
+    const { error } = await supabase.from("communities").delete().eq("id", id);
+    if (error) throw error;
+
+    revalidateTag("directory", { expire: 0 });
+    revalidateTag("leaderboard", { expire: 0 });
+
+    return NextResponse.json({ ok: true, deleted: true });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err?.message || "Failed to delete community" },
       { status: 500 }
     );
   }

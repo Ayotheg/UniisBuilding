@@ -66,3 +66,42 @@ export async function POST(request) {
     );
   }
 }
+
+export async function DELETE(request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ ok: true, mode: "mock", deleted: true });
+  }
+
+  try {
+    const supabase = await createServerSupabaseClient();
+    const gate = await requireRole(supabase, ["admin"]);
+    if (gate.error) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const id = body?.id;
+    if (!id) {
+      return NextResponse.json(
+        { error: "Campus id is required." },
+        { status: 400 }
+      );
+    }
+
+    const { error } = await supabase.from("campuses").delete().eq("id", id);
+    if (error) throw error;
+
+    revalidateTag("directory", { expire: 0 });
+    revalidateTag("leaderboard", { expire: 0 });
+    revalidateTag("products", { expire: 0 });
+    revalidateTag("builders", { expire: 0 });
+    revalidateTag("stories", { expire: 0 });
+
+    return NextResponse.json({ ok: true, deleted: true });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err?.message || "Failed to delete campus" },
+      { status: 500 }
+    );
+  }
+}

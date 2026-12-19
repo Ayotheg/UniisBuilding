@@ -25,8 +25,10 @@ import {
   deleteAdminProduct,
   fetchAdminCampuses,
   saveAdminCampus,
+  deleteAdminCampus,
   fetchAdminCommunities,
   moderateAdminCommunity,
+  deleteAdminCommunity,
   toggleCommunityFooterFeatured,
   fetchAdminBuilders,
   toggleBuilderFeatured,
@@ -232,6 +234,60 @@ export default function AdminModerationQueue() {
       setToast({
         type: "err",
         text: err?.message || "Could not update community",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteCommunity = async (comm) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Permanently delete community "${comm.name}"?`)
+    ) {
+      return;
+    }
+    setBusyId(comm.id);
+    setToast(null);
+    try {
+      await deleteAdminCommunity(comm.id);
+      setToast({
+        type: "ok",
+        text: `${comm.name} permanently deleted.`,
+      });
+      await loadCommunities(statusFilter);
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not delete community",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteCampus = async (campus) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        `Permanently delete ${campus.short} (${campus.name})?\n\nWARNING: This will also delete all products, communities, and stories linked to ${campus.short}.`
+      )
+    ) {
+      return;
+    }
+    setBusyId(campus.id);
+    setToast(null);
+    try {
+      await deleteAdminCampus(campus.id);
+      setToast({
+        type: "ok",
+        text: `${campus.short} permanently deleted.`,
+      });
+      await loadCampuses();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not delete university",
       });
     } finally {
       setBusyId(null);
@@ -798,6 +854,17 @@ export default function AdminModerationQueue() {
                             <span>{isBusy ? "Approving…" : "Approve"}</span>
                           </button>
                         )}
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleDeleteCampus(c)}
+                          aria-label={`Delete ${c.short}`}
+                          title={`Delete ${c.short}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.08] text-[#C83E4D] transition-colors duration-150 hover:bg-[#C83E4D]/15 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Trash size={14} weight="bold" />
+                        </button>
                       </div>
                     </div>
 
@@ -896,31 +963,43 @@ export default function AdminModerationQueue() {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F1F4] pt-3">
-                      {comm.status === "approved" ? (
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => handleToggleCommunityFooter(comm)}
-                          className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[12.5px] font-medium transition-colors duration-150 disabled:opacity-50 cursor-pointer ${
-                            comm.is_footer_featured
-                              ? "bg-[#0B0C0E] text-white hover:bg-[#1E2026]"
-                              : "card-ring bg-white text-[#3F4450] hover:bg-[#FAFAFC] hover:text-[#0B0C0E]"
-                          }`}
+                          onClick={() => handleDeleteCommunity(comm)}
+                          aria-label={`Delete ${comm.name}`}
+                          title="Permanently delete community"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.08] px-3 text-[12.5px] font-medium text-[#C83E4D] transition-colors duration-150 hover:bg-[#C83E4D]/15 disabled:opacity-50 cursor-pointer"
                         >
-                          <Star
-                            size={14}
-                            weight={comm.is_footer_featured ? "fill" : "regular"}
-                            className={comm.is_footer_featured ? "text-[#FBBF24]" : ""}
-                          />
-                          <span>
-                            {comm.is_footer_featured
-                              ? "In Footer"
-                              : "Feature in Footer"}
-                          </span>
+                          <Trash size={14} weight="bold" />
+                          <span>Delete</span>
                         </button>
-                      ) : (
-                        <span />
-                      )}
+
+                        {comm.status === "approved" && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleToggleCommunityFooter(comm)}
+                            className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[12.5px] font-medium transition-colors duration-150 disabled:opacity-50 cursor-pointer ${
+                              comm.is_footer_featured
+                                ? "bg-[#0B0C0E] text-white hover:bg-[#1E2026]"
+                                : "card-ring bg-white text-[#3F4450] hover:bg-[#FAFAFC] hover:text-[#0B0C0E]"
+                            }`}
+                          >
+                            <Star
+                              size={14}
+                              weight={comm.is_footer_featured ? "fill" : "regular"}
+                              className={comm.is_footer_featured ? "text-[#FBBF24]" : ""}
+                            />
+                            <span>
+                              {comm.is_footer_featured
+                                ? "In Footer"
+                                : "Feature in Footer"}
+                            </span>
+                          </button>
+                        )}
+                      </div>
 
                       <div className="flex flex-wrap items-center gap-2">
                         {comm.status !== "rejected" && (
