@@ -14,6 +14,7 @@ import {
   ClockCounterClockwise,
   Plus,
   Star,
+  Trash,
 } from "@phosphor-icons/react";
 import SegmentedNav from "@/components/shell/SegmentedNav";
 import LogoTile from "@/components/ui/LogoTile";
@@ -21,6 +22,7 @@ import Avatar from "@/components/ui/Avatar";
 import {
   fetchAdminProducts,
   moderateAdminProduct,
+  deleteAdminProduct,
   fetchAdminCampuses,
   saveAdminCampus,
   fetchAdminCommunities,
@@ -73,8 +75,11 @@ export default function AdminModerationQueue() {
   const [campusCity, setCampusCity] = useState("");
   const [campusState, setCampusState] = useState("");
   const [campusTagline, setCampusTagline] = useState("");
+  const [campusLandmarks, setCampusLandmarks] = useState("");
   const [campusColor, setCampusColor] = useState("#1D4ED8");
   const [savingCampus, setSavingCampus] = useState(false);
+  const [editingLandmarksId, setEditingLandmarksId] = useState(null);
+  const [editingLandmarksValue, setEditingLandmarksValue] = useState("");
 
   const loadQueue = useCallback(async (tab) => {
     setLoading(true);
@@ -274,6 +279,7 @@ export default function AdminModerationQueue() {
         city: campusCity.trim(),
         state: campusState.trim(),
         tagline: campusTagline.trim(),
+        landmarks: campusLandmarks.trim(),
         color: campusColor,
         isApproved: true,
       });
@@ -286,6 +292,7 @@ export default function AdminModerationQueue() {
       setCampusCity("");
       setCampusState("");
       setCampusTagline("");
+      setCampusLandmarks("");
       await loadCampuses();
     } catch (err) {
       setToast({
@@ -294,6 +301,31 @@ export default function AdminModerationQueue() {
       });
     } finally {
       setSavingCampus(false);
+    }
+  };
+
+  const handleSaveLandmarks = async (campus) => {
+    setBusyId(campus.id);
+    setToast(null);
+    try {
+      await saveAdminCampus({
+        id: campus.id,
+        landmarks: editingLandmarksValue,
+      });
+      setToast({
+        type: "ok",
+        text: `Updated landmarks for ${campus.short}.`,
+      });
+      setEditingLandmarksId(null);
+      setEditingLandmarksValue("");
+      await loadCampuses();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not save landmarks",
+      });
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -313,6 +345,32 @@ export default function AdminModerationQueue() {
       setToast({
         type: "err",
         text: err?.message || "Could not update university",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteProduct = async (product) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Permanently delete "${product.name}"? This cannot be undone.`)
+    ) {
+      return;
+    }
+    setBusyId(product.id);
+    setToast(null);
+    try {
+      await deleteAdminProduct(product.id);
+      setToast({
+        type: "ok",
+        text: `${product.name} permanently deleted.`,
+      });
+      await loadQueue(statusFilter);
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not delete product",
       });
     } finally {
       setBusyId(null);
@@ -623,6 +681,14 @@ export default function AdminModerationQueue() {
                 />
               </div>
 
+              <input
+                type="text"
+                placeholder="Campus landmarks / tags (optional, comma-separated: e.g. Obanla, South Gate, North Gate)"
+                value={campusLandmarks}
+                onChange={(e) => setCampusLandmarks(e.target.value)}
+                className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+              />
+
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#8C93A3]">
@@ -659,55 +725,103 @@ export default function AdminModerationQueue() {
             <div className="card-ring divide-y divide-[#F0F1F4] overflow-hidden rounded-3xl bg-white">
               {campuses.map((c) => {
                 const isBusy = busyId === c.id;
+                const isEditingTags = editingLandmarksId === c.id;
                 return (
                   <div
                     key={c.id || c.slug}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                    className="space-y-3 px-4 py-3.5 sm:px-5"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: c.color || "#0B0C0E" }}
-                        />
-                        <span className="font-glyph text-[15px] font-extrabold text-[#0B0C0E]">
-                          {c.short}
-                        </span>
-                        <span className="truncate text-[13.5px] font-medium text-[#3F4450]">
-                          {c.name}
-                        </span>
-                        {!c.is_approved && (
-                          <span className="rounded-full bg-[#1D4ED8]/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-[#1D4ED8]">
-                            Pending
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: c.color || "#0B0C0E" }}
+                          />
+                          <span className="font-glyph text-[15px] font-extrabold text-[#0B0C0E]">
+                            {c.short}
                           </span>
+                          <span className="truncate text-[13.5px] font-medium text-[#3F4450]">
+                            {c.name}
+                          </span>
+                          {!c.is_approved && (
+                            <span className="rounded-full bg-[#1D4ED8]/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-[#1D4ED8]">
+                              Pending
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[12px] text-[#8C93A3]">
+                          /campus/{c.slug} · {c.city}, {c.state}
+                          {Array.isArray(c.landmarks) && c.landmarks.length > 0
+                            ? ` · ${c.landmarks.join(", ")}`
+                            : ""}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isEditingTags) {
+                              setEditingLandmarksId(null);
+                              setEditingLandmarksValue("");
+                            } else {
+                              setEditingLandmarksId(c.id);
+                              setEditingLandmarksValue(
+                                Array.isArray(c.landmarks)
+                                  ? c.landmarks.join(", ")
+                                  : ""
+                              );
+                            }
+                          }}
+                          className="card-ring inline-flex h-8 items-center rounded-xl bg-white px-2.5 text-[12px] font-medium text-[#525866] hover:bg-[#FAFAFC] hover:text-[#0B0C0E] cursor-pointer"
+                        >
+                          {isEditingTags ? "Cancel" : "Tags"}
+                        </button>
+
+                        {c.is_approved ? (
+                          <Link
+                            href={`/campus/${c.slug}`}
+                            className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#F4F5F8] px-3 text-[12px] font-medium text-[#3F4450] hover:text-[#0B0C0E]"
+                          >
+                            <span>View</span>
+                            <ArrowUpRight size={13} weight="bold" />
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleToggleCampus(c, true)}
+                            className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#059669] px-3 text-[12px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
+                          >
+                            <Check size={13} weight="bold" />
+                            <span>{isBusy ? "Approving…" : "Approve"}</span>
+                          </button>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[12px] text-[#8C93A3]">
-                        /campus/{c.slug} · {c.city}, {c.state}
-                      </p>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
-                      {c.is_approved ? (
-                        <Link
-                          href={`/campus/${c.slug}`}
-                          className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#F4F5F8] px-3 text-[12px] font-medium text-[#3F4450] hover:text-[#0B0C0E]"
-                        >
-                          <span>View</span>
-                          <ArrowUpRight size={13} weight="bold" />
-                        </Link>
-                      ) : (
+                    {isEditingTags && (
+                      <div className="flex flex-col gap-2 rounded-2xl bg-[#F7F7F8] p-3 sm:flex-row sm:items-center">
+                        <input
+                          type="text"
+                          placeholder="Comma-separated tags (e.g. Obanla, South Gate, North Gate)"
+                          value={editingLandmarksValue}
+                          onChange={(e) =>
+                            setEditingLandmarksValue(e.target.value)
+                          }
+                          className="h-9 flex-1 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                        />
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => handleToggleCampus(c, true)}
-                          className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#059669] px-3 text-[12px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
+                          onClick={() => handleSaveLandmarks(c)}
+                          className="h-9 shrink-0 rounded-xl bg-[#0B0C0E] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#1E2026] disabled:opacity-50 cursor-pointer"
                         >
-                          <Check size={13} weight="bold" />
-                          <span>{isBusy ? "Approving…" : "Approve"}</span>
+                          {isBusy ? "Saving…" : "Save tags"}
                         </button>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -956,42 +1070,56 @@ export default function AdminModerationQueue() {
                   </div>
 
                   {/* Action Footer */}
-                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#F0F1F4] pt-3.5">
-                    {product.status !== "pending" && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleModerate(product, "pending")}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#EFEFF2] px-3 text-[12.5px] font-medium text-[#3F4450] hover:text-[#0B0C0E] disabled:opacity-50 cursor-pointer"
-                      >
-                        <ClockCounterClockwise size={14} weight="regular" />
-                        <span>Move to pending</span>
-                      </button>
-                    )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F1F4] pt-3.5">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleDeleteProduct(product)}
+                      aria-label={`Delete ${product.name}`}
+                      title="Permanently delete product"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.08] px-3 text-[12.5px] font-medium text-[#C83E4D] transition-colors duration-150 hover:bg-[#C83E4D]/15 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Trash size={14} weight="bold" />
+                      <span>Delete</span>
+                    </button>
 
-                    {product.status !== "rejected" && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleModerate(product, "rejected")}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-white px-3.5 text-[13px] font-medium text-[#C83E4D] hover:bg-[#C83E4D]/[0.06] disabled:opacity-50 cursor-pointer"
-                      >
-                        <X size={14} weight="bold" />
-                        <span>Reject</span>
-                      </button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {product.status !== "pending" && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleModerate(product, "pending")}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#EFEFF2] px-3 text-[12.5px] font-medium text-[#3F4450] hover:text-[#0B0C0E] disabled:opacity-50 cursor-pointer"
+                        >
+                          <ClockCounterClockwise size={14} weight="regular" />
+                          <span>Move to pending</span>
+                        </button>
+                      )}
 
-                    {product.status !== "approved" && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleModerate(product, "approved")}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-[13px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
-                      >
-                        <Check size={14} weight="bold" />
-                        <span>{isBusy ? "Updating…" : "Approve & Publish"}</span>
-                      </button>
-                    )}
+                      {product.status !== "rejected" && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleModerate(product, "rejected")}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-white px-3.5 text-[13px] font-medium text-[#C83E4D] hover:bg-[#C83E4D]/[0.06] disabled:opacity-50 cursor-pointer"
+                        >
+                          <X size={14} weight="bold" />
+                          <span>Reject</span>
+                        </button>
+                      )}
+
+                      {product.status !== "approved" && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleModerate(product, "approved")}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-[13px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
+                        >
+                          <Check size={14} weight="bold" />
+                          <span>{isBusy ? "Updating…" : "Approve & Publish"}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </article>
               );

@@ -150,6 +150,30 @@ export async function moderateAdminProduct(id, nextStatus) {
   return { mode: "supabase", product: data.product };
 }
 
+export async function deleteAdminProduct(id) {
+  const res = await fetch(`/api/admin/products/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+  });
+
+  if (res.status === 503) {
+    const remaining = readLocalMockQueue().filter((item) => item.id !== id);
+    try {
+      window.localStorage.setItem(LOCAL_MOD_KEY, JSON.stringify(remaining));
+    } catch {
+      // Ignore
+    }
+    return { mode: "mock", deleted: true };
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || "Failed to delete product");
+  }
+
+  return { mode: "supabase", deleted: true };
+}
+
 export async function fetchAdminCampuses() {
   const res = await fetch("/api/admin/campuses", {
     method: "GET",

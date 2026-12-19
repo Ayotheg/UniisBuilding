@@ -20,6 +20,7 @@ import LogoTile from "@/components/ui/LogoTile";
 import Pill from "@/components/ui/Pill";
 import Avatar from "@/components/ui/Avatar";
 import UpvoteButton from "@/components/ui/UpvoteButton";
+import ProductOwnerActions from "@/components/product/ProductOwnerActions";
 
 export async function generateStaticParams() {
   const products = await getProducts();
@@ -207,6 +208,14 @@ export default async function ProductDetailPage({ params }) {
             </p>
           )}
         </div>
+
+        {/* Owner / Admin Delete Control */}
+        <ProductOwnerActions
+          productSlug={product.slug}
+          productName={product.name}
+          builderHandle={product.builderHandle}
+          campusSlug={product.campusSlug}
+        />
       </section>
 
       {/* Builder(s) Attribution Card — Primary Creator + Any Tagged Co-Builders */}

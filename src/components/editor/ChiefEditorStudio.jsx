@@ -911,9 +911,9 @@ export default function ChiefEditorStudio({
                           type="button"
                           onClick={() => handleDeleteLead(lead.id)}
                           aria-label="Delete lead"
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#9CA3AF] hover:bg-[#EFEFF2] hover:text-[#C83E4D] cursor-pointer"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#C83E4D]/25 bg-[#C83E4D]/[0.08] text-[#C83E4D] hover:bg-[#C83E4D]/15 cursor-pointer"
                         >
-                          <Trash size={14} weight="regular" />
+                          <Trash size={14} weight="bold" />
                         </button>
                       </div>
 

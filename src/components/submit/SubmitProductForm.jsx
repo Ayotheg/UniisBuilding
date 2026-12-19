@@ -764,9 +764,9 @@ export default function SubmitProductForm({
                   type="button"
                   onClick={clearLogo}
                   aria-label="Remove logo"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[#8C93A3] hover:bg-[#EFEFF2] hover:text-[#C83E4D] cursor-pointer"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.08] text-[#C83E4D] hover:bg-[#C83E4D]/15 cursor-pointer"
                 >
-                  <Trash size={16} weight="regular" />
+                  <Trash size={16} weight="bold" />
                 </button>
               )}
 
