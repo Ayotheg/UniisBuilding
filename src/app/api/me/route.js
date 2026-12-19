@@ -106,12 +106,36 @@ export async function PATCH(request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request) {
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ ok: true, mode: "mock", deleted: true });
   }
 
   try {
+    // Defense-in-depth CSRF check on Origin header
+    const originHeader = request.headers.get("origin");
+    const reqOrigin = new URL(request.url).origin;
+    const forwardedHost = request.headers.get("x-forwarded-host");
+    const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
+    const allowedOrigins = new Set([reqOrigin]);
+    if (forwardedHost) {
+      allowedOrigins.add(`${forwardedProto}://${forwardedHost}`);
+    }
+    if (originHeader && !allowedOrigins.has(originHeader)) {
+      return NextResponse.json(
+        { error: "Invalid request origin." },
+        { status: 403 }
+      );
+    }
+
+    const body = await request.json().catch(() => ({}));
+    if (body?.confirm !== "DELETE") {
+      return NextResponse.json(
+        { error: 'Confirmation required: send { "confirm": "DELETE" }.' },
+        { status: 400 }
+      );
+    }
+
     const supabase = await createServerSupabaseClient();
     const {
       data: { user },
@@ -131,29 +155,84 @@ export async function DELETE() {
       process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
       "";
 
-    const adminClient =
-      url && secretKey
-        ? createClient(url, secretKey, {
-            auth: { persistSession: false, autoRefreshToken: false },
-          })
-        : null;
+    // Fail closed if server secret key isn't configured so auth.users never survives silently
+    if (!url || !secretKey) {
+      return NextResponse.json(
+        {
+          error:
+            "Account deletion is temporarily unavailable. Contact support to remove your account.",
+        },
+        { status: 503 }
+      );
+    }
 
-    // 1. Delete the user's `public.builders` row (cascades products, upvotes, collaborators, stories)
-    const writer = adminClient || supabase;
-    const { error: delBuilderErr } = await writer
+    const adminClient = createClient(url, secretKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    // Block admin self-deletion so /admin cannot be accidentally locked out
+    const { data: builderRow } = await adminClient
+      .from("builders")
+      .select("id, role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (builderRow?.role === "admin") {
+      return NextResponse.json(
+        {
+          error:
+            "Admin accounts cannot be self-deleted. Demote your role in Supabase first.",
+        },
+        { status: 403 }
+      );
+    }
+
+    // 1. Remove all user-owned Storage files (`product-logos/${user.id}/*`) before deleting auth user
+    try {
+      let offset = 0;
+      const pageSize = 100;
+      while (true) {
+        const { data: files, error: listErr } = await adminClient.storage
+          .from("product-logos")
+          .list(user.id, { limit: pageSize, offset });
+        if (listErr || !files || files.length === 0) break;
+        const paths = files
+          .filter((f) => f?.name)
+          .map((f) => `${user.id}/${f.name}`);
+        if (paths.length > 0) {
+          await adminClient.storage.from("product-logos").remove(paths);
+        }
+        if (files.length < pageSize) break;
+        offset += pageSize;
+      }
+    } catch (storageErr) {
+      console.error(
+        "[UniBuilds] Storage cleanup warning during account delete:",
+        storageErr?.message || storageErr
+      );
+    }
+
+    // 2. Delete the user's `public.builders` row (cascades products, upvotes, collaborators, stories)
+    const { error: delBuilderErr } = await adminClient
       .from("builders")
       .delete()
       .eq("user_id", user.id);
 
     if (delBuilderErr) throw delBuilderErr;
 
-    // 2. Delete the `auth.users` account if server secret key is configured
-    if (adminClient) {
-      await adminClient.auth.admin.deleteUser(user.id).catch(() => {});
+    // 3. Delete the `auth.users` account and explicitly verify there was no error
+    const { error: delAuthErr } = await adminClient.auth.admin.deleteUser(
+      user.id
+    );
+    if (delAuthErr) {
+      throw new Error(
+        delAuthErr.message || "Could not remove authentication account."
+      );
     }
 
-    // 3. Sign out session & clear cached directory pages
-    await supabase.auth.signOut().catch(() => {});
+    // 4. Clear local browser auth cookies cleanly (scope: "local" works after user deletion)
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+
     revalidateTag("directory", "max");
     revalidateTag("builders", "max");
     revalidateTag("products", "max");

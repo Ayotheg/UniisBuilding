@@ -194,6 +194,27 @@ export function dismissCampusPromptForSession() {
   }
 }
 
+export function resetUserProfileCache() {
+  cachedAuthState = {
+    checked: false,
+    authenticated: false,
+    profile: null,
+    inflight: null,
+  };
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem("unibuilds.local_admin_products.v1");
+    window.localStorage.removeItem("unibuilds.local_admin_campuses.v1");
+    window.localStorage.removeItem("unibuilds.local_admin_communities.v1");
+    window.localStorage.removeItem("unibuilds.local_editor_stories.v1");
+    window.sessionStorage.removeItem(SESSION_DISMISS_KEY);
+  } catch {
+    // Ignore
+  }
+  broadcastProfile(DEFAULT_USER_PROFILE, false);
+}
+
 /**
  * React hook for reading and updating the current user's profile across
  * `CampusPromptModal`, `ProfileView`, `TopBar`, and `UpvoteButton`.

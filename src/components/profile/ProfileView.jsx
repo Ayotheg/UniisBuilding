@@ -24,7 +24,10 @@ import {
 import Avatar from "@/components/ui/Avatar";
 import BackButton from "@/components/ui/BackButton";
 import { CAMPUSES } from "@/data/campuses";
-import { useUserProfile } from "@/lib/userProfileStore";
+import {
+  useUserProfile,
+  resetUserProfileCache,
+} from "@/lib/userProfileStore";
 import { signOutUser } from "@/lib/authClient";
 import { uploadProductLogo } from "@/lib/submissionsClient";
 
@@ -56,6 +59,7 @@ export default function ProfileView() {
   const [editSheetOpen, setEditSheetOpen] = useState(false);
   const [nominateOpen, setNominateOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [signedOutBanner, setSignedOutBanner] = useState(false);
@@ -184,26 +188,36 @@ export default function ProfileView() {
     }
   };
 
+  useEffect(() => {
+    if (!deleteModalOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && !deletingAccount) {
+        setDeleteModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [deleteModalOpen, deletingAccount]);
+
   const handleDeleteAccount = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== "DELETE") return;
     setDeletingAccount(true);
     setDeleteError("");
     try {
       const res = await fetch("/api/me", {
         method: "DELETE",
         credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "DELETE" }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setDeleteError(data?.error || "Could not delete your account.");
         setDeletingAccount(false);
         return;
       }
-      try {
-        window.localStorage.removeItem("unibuilds.mock_profile.v1");
-      } catch {
-        // Ignore
-      }
-      window.location.assign("/");
+      resetUserProfileCache();
+      window.location.assign("/?deleted=1");
     } catch (err) {
       setDeleteError(err?.message || "Could not delete your account.");
       setDeletingAccount(false);
@@ -669,12 +683,13 @@ export default function ProfileView() {
               />
             </Link>
 
-            {/* Delete Account (only shown when authenticated) */}
-            {authenticated && (
+            {/* Delete Account (hidden for admin accounts to prevent lockout) */}
+            {authenticated && profile.role !== "admin" && (
               <button
                 type="button"
                 onClick={() => {
                   setDeleteError("");
+                  setDeleteConfirmText("");
                   setDeleteModalOpen(true);
                 }}
                 className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[#C83E4D]/[0.04] cursor-pointer focus:outline-none focus-visible:bg-[#C83E4D]/[0.06]"
@@ -1084,8 +1099,24 @@ export default function ProfileView() {
 
             <p className="text-[13.5px] leading-relaxed text-[#3F4450]">
               Your public builder page (<span className="font-mono text-[12.5px]">@{profile.handle}</span>),
-              submitted products, upvotes, and co-builder tags will be permanently deleted and cannot be undone.
+              submitted products (including co-built ones you submitted), published builder stories featuring you,
+              uploaded images, upvotes, and co-builder tags will be permanently deleted and cannot be undone.
             </p>
+
+            <label className="block space-y-1.5">
+              <span className="text-[12.5px] font-medium text-[#525866]">
+                Type <strong className="font-mono text-[#0B0C0E]">DELETE</strong> to confirm
+              </span>
+              <input
+                type="text"
+                autoComplete="off"
+                placeholder="DELETE"
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                disabled={deletingAccount}
+                className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 font-mono text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#C83E4D] focus:outline-none"
+              />
+            </label>
 
             {deleteError && (
               <div className="rounded-xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.07] px-3.5 py-2.5 text-[13px] text-[#9F1239]">
@@ -1104,9 +1135,12 @@ export default function ProfileView() {
               </button>
               <button
                 type="button"
-                disabled={deletingAccount}
+                disabled={
+                  deletingAccount ||
+                  deleteConfirmText.trim().toUpperCase() !== "DELETE"
+                }
                 onClick={handleDeleteAccount}
-                className="h-10 flex-1 rounded-xl bg-[#C83E4D] text-[13.5px] font-semibold text-white hover:bg-[#B02E3C] disabled:opacity-50 cursor-pointer"
+                className="h-10 flex-1 rounded-xl bg-[#C83E4D] text-[13.5px] font-semibold text-white hover:bg-[#B02E3C] disabled:opacity-45 cursor-pointer"
               >
                 {deletingAccount ? "Deleting…" : "Yes, delete"}
               </button>
