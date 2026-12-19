@@ -330,7 +330,7 @@ export async function fetchAllBuilders(campusSlug = null) {
       quote: b.quote || "",
       featuredProduct:
         b.featured_product || builderProducts[0]?.name || "Campus Build",
-      moreCount: builderProducts.length,
+      moreCount: Math.max(0, builderProducts.length - 1),
       totalUpvotes,
       productSlugs: builderProducts.map((p) => p.slug),
       products: builderProducts,
@@ -404,7 +404,7 @@ export async function fetchBuilderByHandle(handle) {
     quote: b.quote || "",
     featuredProduct:
       b.featured_product || builderProducts[0]?.name || "Campus Build",
-    moreCount: builderProducts.length,
+    moreCount: Math.max(0, builderProducts.length - 1),
     productSlugs: builderProducts.map((p) => p.slug),
     products: builderProducts,
     initials: b.initials || b.name.slice(0, 2).toUpperCase(),

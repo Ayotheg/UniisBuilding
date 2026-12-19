@@ -262,7 +262,7 @@ export async function provisionBuilderForUser(supabase, user) {
 export async function getBuilderProfilePayload(supabase, user) {
   const builder = await provisionBuilderForUser(supabase, user);
 
-  const [campusRes, productsCountRes, upvotesRes] = await Promise.all([
+  const [campusRes, ownProductsRes, collabProductsRes, upvotesRes] = await Promise.all([
     builder.campus_id
       ? supabase
           .from("campuses")
@@ -272,21 +272,35 @@ export async function getBuilderProfilePayload(supabase, user) {
       : Promise.resolve({ data: null, error: null }),
     supabase
       .from("products")
-      .select("id", { count: "exact", head: true })
+      .select("id")
       .eq("submitted_by", builder.id)
       .eq("status", "approved"),
+    supabase
+      .from("product_collaborators")
+      .select("product_id, products!inner(id, status)")
+      .eq("builder_id", builder.id)
+      .eq("products.status", "approved"),
     supabase
       .from("upvotes")
       .select("product_id, products(slug)")
       .eq("builder_id", builder.id),
   ]);
 
+  const uniqueProductIds = new Set(
+    (ownProductsRes.data || []).map((p) => p.id)
+  );
+  if (!collabProductsRes.error) {
+    for (const c of collabProductsRes.data || []) {
+      if (c.product_id) uniqueProductIds.add(c.product_id);
+    }
+  }
+
   const upvotedProductSlugs = (upvotesRes.data || [])
     .map((u) => u.products?.slug)
     .filter(Boolean);
 
   return mapBuilderToProfile(builder, user, campusRes.data?.slug || null, {
-    submittedCount: productsCountRes.count ?? 0,
+    submittedCount: uniqueProductIds.size,
     upvotedCount: upvotedProductSlugs.length,
     upvotedProductSlugs,
   });

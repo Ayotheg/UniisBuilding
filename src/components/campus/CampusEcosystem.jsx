@@ -66,8 +66,7 @@ export default function CampusEcosystem({ campus, builders = [] }) {
         {builders.length > 0 ? (
           <div className="divide-y divide-[#F0F1F4] overflow-hidden rounded-[20px] border border-[#E8E9EF] bg-white">
             {builders.map((builder) => {
-              const shippedCount =
-                (builder.products?.length || 1) + (builder.moreCount || 0);
+              const shippedCount = builder.products?.length ?? 0;
 
               return (
                 <Link
