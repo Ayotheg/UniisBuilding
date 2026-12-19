@@ -9,8 +9,14 @@ function extractOwnedLogoStoragePath(logoUrl, userId) {
   const marker = "/storage/v1/object/public/product-logos/";
   const idx = logoUrl.indexOf(marker);
   if (idx === -1) return null;
-  const path = decodeURIComponent(logoUrl.slice(idx + marker.length).split("?")[0]);
-  return path.startsWith(`${userId}/`) ? path : null;
+  try {
+    const path = decodeURIComponent(
+      logoUrl.slice(idx + marker.length).split("?")[0]
+    );
+    return path.startsWith(`${userId}/`) ? path : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -121,10 +127,11 @@ export async function DELETE(request, { params }) {
         .catch(() => {});
     }
 
-    revalidateTag("directory", "max");
-    revalidateTag("products", "max");
-    revalidateTag("leaderboard", "max");
-    revalidateTag("builders", "max");
+    revalidateTag("directory", { expire: 0 });
+    revalidateTag("products", { expire: 0 });
+    revalidateTag("leaderboard", { expire: 0 });
+    revalidateTag("builders", { expire: 0 });
+    revalidateTag("stories", { expire: 0 });
 
     return NextResponse.json({
       ok: true,

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash, X } from "@phosphor-icons/react";
-import { useUserProfile } from "@/lib/userProfileStore";
+import { useUserProfile, fetchUserProfile } from "@/lib/userProfileStore";
 
 /**
  * Shown on `/product/[slug]` ONLY to the builder who submitted the product (or an admin).
@@ -65,6 +65,7 @@ export default function ProductOwnerActions({
         return;
       }
 
+      await fetchUserProfile({ force: true }).catch(() => {});
       setModalOpen(false);
       router.replace(
         data?.campusSlug

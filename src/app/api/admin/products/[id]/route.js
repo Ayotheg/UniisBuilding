@@ -57,10 +57,11 @@ export async function DELETE(_request, { params }) {
     const { error } = await supabase.from("products").delete().eq("id", id);
     if (error) throw error;
 
-    revalidateTag("directory", "max");
-    revalidateTag("products", "max");
-    revalidateTag("leaderboard", "max");
-    revalidateTag("builders", "max");
+    revalidateTag("directory", { expire: 0 });
+    revalidateTag("products", { expire: 0 });
+    revalidateTag("leaderboard", { expire: 0 });
+    revalidateTag("builders", { expire: 0 });
+    revalidateTag("stories", { expire: 0 });
 
     return NextResponse.json({ ok: true, deleted: true });
   } catch (err) {
