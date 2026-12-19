@@ -72,9 +72,17 @@ export async function fetchLeaderboard(metric = "products") {
   const campuses = await fetchCampuses();
   return [...campuses].sort((a, b) => {
     if (metric === "upvotes") {
-      return b.totalUpvotes - a.totalUpvotes || b.productCount - a.productCount;
+      return (
+        b.totalUpvotes - a.totalUpvotes ||
+        b.productCount - a.productCount ||
+        (a.slug || "").localeCompare(b.slug || "")
+      );
     }
-    return b.productCount - a.productCount || b.totalUpvotes - a.totalUpvotes;
+    return (
+      b.productCount - a.productCount ||
+      b.totalUpvotes - a.totalUpvotes ||
+      (a.slug || "").localeCompare(b.slug || "")
+    );
   });
 }
 
@@ -133,7 +141,8 @@ export async function fetchProducts() {
     `
       )
       .eq("status", "approved")
-      .order("upvote_count", { ascending: false }),
+      .order("upvote_count", { ascending: false })
+      .order("name", { ascending: true }),
     fetchCollaboratorRows(),
   ]);
 
@@ -164,10 +173,48 @@ export async function fetchProducts() {
 }
 
 export async function fetchProductsByCampus(slug, category = null) {
-  const all = await fetchProducts();
-  const campusProducts = all.filter((p) => p.campusSlug === slug);
-  if (!category || category === "all") return campusProducts;
-  return campusProducts.filter((p) => p.category === category);
+  const supabase = createPublicSupabaseClient();
+
+  const { data: campus, error: campusErr } = await supabase
+    .from("campuses")
+    .select("id")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (campusErr) throw campusErr;
+  if (!campus) return [];
+
+  let query = supabase
+    .from("products")
+    .select(
+      `
+      id,
+      slug,
+      name,
+      tagline,
+      description,
+      alt_to,
+      category,
+      live_url,
+      logo_url,
+      dark_logo_well,
+      upvote_count,
+      campuses ( slug, short, color ),
+      builders:submitted_by ( name, handle )
+    `
+    )
+    .eq("campus_id", campus.id)
+    .eq("status", "approved")
+    .order("upvote_count", { ascending: false })
+    .order("name", { ascending: true });
+
+  if (category && category !== "all") {
+    query = query.eq("category", category);
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data || []).map((row) => mapProductRow(row, []));
 }
 
 async function queryPublicBuildersRows(supabase, handle = null) {
@@ -236,9 +283,29 @@ export async function fetchAllBuilders(campusSlug = null) {
 
   const campusById = new Map((campuses || []).map((c) => [c.id, c]));
 
+  // O(P) single-pass index of products per builder handle (creators + co-builders)
+  const productsByHandle = new Map();
+  const pushForHandle = (handle, entry) => {
+    const key = (handle || "").toLowerCase();
+    if (!key) return;
+    const list = productsByHandle.get(key) || [];
+    list.push(entry);
+    productsByHandle.set(key, list);
+  };
+
+  for (const p of products) {
+    pushForHandle(p.builderHandle, { ...p, builderRole: "Creator" });
+    for (const c of p.collaborators || []) {
+      if ((c.handle || "").toLowerCase() !== (p.builderHandle || "").toLowerCase()) {
+        pushForHandle(c.handle, { ...p, builderRole: "Co-builder" });
+      }
+    }
+  }
+
   let mapped = (builders || []).map((b) => {
     const campus = campusById.get(b.campus_id) || {};
-    const builderProducts = collectBuilderProducts(products, b.handle);
+    const builderProducts =
+      productsByHandle.get((b.handle || "").toLowerCase()) || [];
     const totalUpvotes = builderProducts.reduce(
       (sum, p) => sum + (p.upvotes || 0),
       0
@@ -273,12 +340,13 @@ export async function fetchAllBuilders(campusSlug = null) {
     mapped = mapped.filter((b) => b.campusSlug === campusSlug);
   }
 
-  // Sort: featured first, then highest peer upvotes, then most shipped products
+  // Deterministic sort: featured first, then highest peer upvotes, then shipped count, then handle
   mapped.sort(
     (a, b) =>
       Number(b.isFeatured) - Number(a.isFeatured) ||
       b.totalUpvotes - a.totalUpvotes ||
-      b.products.length - a.products.length
+      b.products.length - a.products.length ||
+      (a.handle || "").localeCompare(b.handle || "")
   );
 
   return mapped;

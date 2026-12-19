@@ -271,7 +271,8 @@ export async function getBuilderProfilePayload(supabase, user) {
     supabase
       .from("products")
       .select("id", { count: "exact", head: true })
-      .eq("submitted_by", builder.id),
+      .eq("submitted_by", builder.id)
+      .eq("status", "approved"),
     supabase
       .from("upvotes")
       .select("product_id, products(slug)")

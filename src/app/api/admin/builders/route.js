@@ -41,20 +41,42 @@ export async function GET() {
 
     if (error) throw error;
 
-    const { data: products } = await supabase
-      .from("products")
-      .select("submitted_by, upvote_count")
-      .eq("status", "approved");
+    const [{ data: products }, collabRes] = await Promise.all([
+      supabase
+        .from("products")
+        .select("id, submitted_by, upvote_count")
+        .eq("status", "approved"),
+      supabase
+        .from("product_collaborators")
+        .select("product_id, builder_id"),
+    ]);
 
+    const productMap = new Map((products || []).map((p) => [p.id, p]));
     const statsByBuilder = new Map();
-    for (const p of products || []) {
-      const cur = statsByBuilder.get(p.submitted_by) || {
+    const seenPairs = new Set();
+
+    const addStat = (builderId, productId, upvotes) => {
+      const pairKey = `${builderId}:${productId}`;
+      if (seenPairs.has(pairKey)) return;
+      seenPairs.add(pairKey);
+      const cur = statsByBuilder.get(builderId) || {
         productCount: 0,
         upvotes: 0,
       };
       cur.productCount += 1;
-      cur.upvotes += p.upvote_count || 0;
-      statsByBuilder.set(p.submitted_by, cur);
+      cur.upvotes += upvotes || 0;
+      statsByBuilder.set(builderId, cur);
+    };
+
+    for (const p of products || []) {
+      addStat(p.submitted_by, p.id, p.upvote_count);
+    }
+
+    if (!collabRes.error) {
+      for (const c of collabRes.data || []) {
+        const p = productMap.get(c.product_id);
+        if (p) addStat(c.builder_id, p.id, p.upvote_count);
+      }
     }
 
     const enriched = (builders || []).map((b) => {
