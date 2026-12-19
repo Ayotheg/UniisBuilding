@@ -159,8 +159,10 @@ export async function listAllStories(supabase) {
 
   if (
     error &&
-    (String(error.message || "").includes("portrait_url") ||
-      String(error.message || "").includes("avatar_url"))
+    (error.code === "42501" ||
+      /portrait_url|avatar_url|permission denied/i.test(
+        String(error.message || "")
+      ))
   ) {
     const retry = await supabase
       .from("stories")

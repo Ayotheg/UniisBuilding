@@ -47,7 +47,11 @@ export async function GET(request) {
       .or(`handle.ilike.%${escaped}%,name.ilike.%${escaped}%`)
       .limit(6);
 
-    if (error && String(error.message || "").includes("avatar_url")) {
+    if (
+      error &&
+      (error.code === "42501" ||
+        /avatar_url|permission denied/i.test(String(error.message || "")))
+    ) {
       const retry = await supabase
         .from("public_builders")
         .select("id, handle, name, initials, avatar_bg, campus_id")

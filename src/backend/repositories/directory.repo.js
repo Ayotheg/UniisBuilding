@@ -106,7 +106,11 @@ export async function fetchProducts() {
         .select(
           "product_id, role_label, builders:builder_id ( handle, name, initials, avatar_bg, avatar_url, campuses:campus_id ( slug, short, color ) )"
         );
-      if (res.error && String(res.error.message || "").includes("avatar_url")) {
+      if (
+        res.error &&
+        (res.error.code === "42501" ||
+          /avatar_url|permission denied/i.test(String(res.error.message || "")))
+      ) {
         res = await supabase
           .from("product_collaborators")
           .select(
@@ -236,12 +240,17 @@ async function queryPublicBuildersRows(supabase, handle = null) {
   let res = await run(fullCols);
   if (
     res.error &&
-    /x_handle|github_handle|linkedin_url|website_url|avatar_url/i.test(
-      String(res.error.message || "")
-    )
+    (res.error.code === "42501" ||
+      /x_handle|github_handle|linkedin_url|website_url|avatar_url|permission denied/i.test(
+        String(res.error.message || "")
+      ))
   ) {
     res = await run(avatarCols);
-    if (res.error && String(res.error.message || "").includes("avatar_url")) {
+    if (
+      res.error &&
+      (res.error.code === "42501" ||
+        /avatar_url|permission denied/i.test(String(res.error.message || "")))
+    ) {
       res = await run(baseCols);
     }
   }
@@ -450,14 +459,15 @@ export async function fetchStories() {
     .eq("status", "published")
     .order("published_at", { ascending: false });
 
-  // Safe fallbacks if migrations 0005 (`view_count`) or 0007 (`avatar_url`/`portrait_url`) haven't been run yet
+  // Safe fallbacks if migrations 0005 (`view_count`) or 0007 (`avatar_url`/`portrait_url`) haven't been run or granted yet
   for (let retryIdx = 0; retryIdx < 2 && error; retryIdx += 1) {
     const errMsg = String(error.message || "");
     if (withViews && errMsg.includes("view_count")) {
       withViews = false;
     } else if (
       withAvatars &&
-      (errMsg.includes("avatar_url") || errMsg.includes("portrait_url"))
+      (error.code === "42501" ||
+        /avatar_url|portrait_url|permission denied/i.test(errMsg))
     ) {
       withAvatars = false;
     } else {

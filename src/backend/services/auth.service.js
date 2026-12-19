@@ -78,6 +78,8 @@ export function extractGoogleAvatarUrl(user) {
 function isMissingExtendedColumnError(err) {
   const msg = String(err?.message || "").toLowerCase();
   return (
+    err?.code === "42501" ||
+    msg.includes("permission denied") ||
     msg.includes("avatar_url") ||
     msg.includes("x_handle") ||
     msg.includes("github_handle") ||

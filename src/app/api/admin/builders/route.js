@@ -27,7 +27,11 @@ export async function GET() {
       .order("is_featured", { ascending: false })
       .order("created_at", { ascending: false });
 
-    if (error && String(error.message || "").includes("avatar_url")) {
+    if (
+      error &&
+      (error.code === "42501" ||
+        /avatar_url|permission denied/i.test(String(error.message || "")))
+    ) {
       const retry = await supabase
         .from("builders")
         .select(
