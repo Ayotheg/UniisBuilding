@@ -15,6 +15,9 @@ import {
   Sparkle,
   PencilLine,
   ShieldCheck,
+  UploadSimple,
+  CheckCircle,
+  WarningCircle,
   X,
 } from "@phosphor-icons/react";
 import Avatar from "@/components/ui/Avatar";
@@ -22,6 +25,7 @@ import BackButton from "@/components/ui/BackButton";
 import { CAMPUSES } from "@/data/campuses";
 import { useUserProfile } from "@/lib/userProfileStore";
 import { signOutUser } from "@/lib/authClient";
+import { uploadProductLogo } from "@/lib/submissionsClient";
 
 function ToggleSwitch({ checked, onChange, label }) {
   return (
@@ -49,7 +53,19 @@ export default function ProfileView() {
 
   const [notifPanelOpen, setNotifPanelOpen] = useState(false);
   const [editSheetOpen, setEditSheetOpen] = useState(false);
+  const [nominateOpen, setNominateOpen] = useState(false);
   const [signedOutBanner, setSignedOutBanner] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+
+  // Story nomination form state
+  const [nomName, setNomName] = useState("");
+  const [nomHandle, setNomHandle] = useState("");
+  const [nomCampus, setNomCampus] = useState("");
+  const [nomWhatsapp, setNomWhatsapp] = useState("");
+  const [nomReason, setNomReason] = useState("");
+  const [nomSubmitting, setNomSubmitting] = useState(false);
+  const [nomFeedback, setNomFeedback] = useState(null);
 
   // Local draft fields inside the Edit Profile modal
   const [draftName, setDraftName] = useState(profile.name);
@@ -100,6 +116,69 @@ export default function ProfileView() {
   const activeNotifCount = Object.values(profile.notifications || {}).filter(
     Boolean
   ).length;
+
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingPhoto(true);
+    setPhotoError("");
+    try {
+      const res = await uploadProductLogo(file);
+      const nextUrl = res.cdnUrl || res.publicUrl;
+      if (nextUrl) {
+        await updateProfile({ avatarUrl: nextUrl });
+      }
+    } catch (err) {
+      setPhotoError(err?.message || "Could not upload photo.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleSubmitNomination = async (e) => {
+    e.preventDefault();
+    setNomFeedback(null);
+    setNomSubmitting(true);
+    try {
+      const res = await fetch("/api/nominations", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          builderName: nomName,
+          builderHandle: nomHandle,
+          campusName: nomCampus,
+          whatsappNumber: nomWhatsapp,
+          reason: nomReason,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNomFeedback({
+          type: "err",
+          text: data?.error || "Could not submit nomination.",
+        });
+        return;
+      }
+      setNomFeedback({
+        type: "ok",
+        text: "Nomination sent to our Chief Editor! They'll reach out on WhatsApp.",
+      });
+      setNomName("");
+      setNomHandle("");
+      setNomCampus("");
+      setNomWhatsapp("");
+      setNomReason("");
+    } catch (err) {
+      setNomFeedback({
+        type: "err",
+        text: err?.message || "Something went wrong.",
+      });
+    } finally {
+      setNomSubmitting(false);
+    }
+  };
 
   const handleSaveEdit = async () => {
     await updateProfile({
@@ -383,13 +462,13 @@ export default function ProfileView() {
               <span className="flex items-center gap-3">
                 <Eye size={19} weight="regular" className="text-[#6B7280]" />
                 <span className="text-[14.5px] font-medium text-[#0B0C0E]">
-                  Show in Meet the Builders
+                  Public builder profile
                 </span>
               </span>
               <ToggleSwitch
                 checked={profile.publicProfile}
                 onChange={(val) => updateProfile({ publicProfile: val })}
-                label="Show in Meet the Builders"
+                label="Public builder profile"
               />
             </div>
           </div>
@@ -502,10 +581,14 @@ export default function ProfileView() {
               )}
             </div>
 
-            {/* Nominate a Builder */}
-            <Link
-              href="/discover#builders"
-              className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
+            {/* Nominate a Builder Story (opens WhatsApp lead modal for Chief Editor) */}
+            <button
+              type="button"
+              onClick={() => {
+                setNomFeedback(null);
+                setNominateOpen(true);
+              }}
+              className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[#FAFAFC] cursor-pointer focus:outline-none focus-visible:bg-[#FAFAFC]"
             >
               <span className="flex items-center gap-3">
                 <Sparkle size={19} weight="regular" className="text-[#6B7280]" />
@@ -518,7 +601,7 @@ export default function ProfileView() {
                 weight="regular"
                 className="text-[#9CA3AF] transition-transform duration-150 group-hover:translate-x-0.5"
               />
-            </Link>
+            </button>
 
             {/* Privacy Policy */}
             <Link
@@ -586,22 +669,57 @@ export default function ProfileView() {
               </button>
             </div>
 
-            {/* Synced Google Account Photo Preview */}
-            <div className="flex items-center gap-3 rounded-2xl bg-[#F7F7F8] px-3.5 py-3">
-              <Avatar
-                src={profile.avatarUrl}
-                name={draftName || profile.name}
-                initials={profile.initials}
-                bg={profile.avatarBg}
-                size="md"
-              />
-              <div className="min-w-0">
-                <p className="truncate text-[13.5px] font-semibold text-[#0B0C0E]">
-                  {draftName || profile.name}
-                </p>
-                <p className="truncate text-[12px] text-[#6B7280]">
-                  Photo synced from your Google account
-                </p>
+            {/* Profile Photo Preview + Upload Custom Photo / Reset to Google */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F7F7F8] px-3.5 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar
+                    src={profile.avatarUrl}
+                    name={draftName || profile.name}
+                    initials={profile.initials}
+                    bg={profile.avatarBg}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-[13.5px] font-semibold text-[#0B0C0E]">
+                      {draftName || profile.name}
+                    </p>
+                    <p className="truncate text-[12px] text-[#6B7280]">
+                      Google photo or custom upload
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <label className="card-ring inline-flex h-8 items-center gap-1 rounded-xl bg-white px-2.5 text-[12px] font-medium text-[#0B0C0E] hover:bg-[#FAFAFC] cursor-pointer">
+                    <UploadSimple size={13} weight="bold" />
+                    <span>{uploadingPhoto ? "…" : "Change"}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/avif"
+                      onChange={handlePhotoUpload}
+                      disabled={uploadingPhoto}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between px-1">
+                {photoError ? (
+                  <p className="text-[12px] text-[#C83E4D]">{photoError}</p>
+                ) : (
+                  <span />
+                )}
+                {authenticated && (
+                  <button
+                    type="button"
+                    onClick={() => updateProfile({ avatarUrl: null })}
+                    className="text-[11.5px] font-medium text-[#6B7280] hover:text-[#0B0C0E] cursor-pointer"
+                  >
+                    Reset to Google photo
+                  </button>
+                )}
               </div>
             </div>
 
@@ -734,6 +852,141 @@ export default function ProfileView() {
                 Save changes
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Nominate a Builder Story Modal (WhatsApp Lead for Chief Editor) */}
+      {nominateOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/35 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Nominate a builder story"
+          onClick={() => setNominateOpen(false)}
+        >
+          <div
+            className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 shadow-xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="font-title text-[19px] font-bold tracking-[-0.02em] text-[#0B0C0E]">
+                  Nominate a Builder Story
+                </h2>
+                <p className="text-[12.5px] text-[#6B7280]">
+                  Suggest a student builder for our Chief Editor to interview.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNominateOpen(false)}
+                aria-label="Close"
+                className="flex h-8 w-8 items-center justify-center rounded-xl text-[#6B7280] hover:bg-[#EFEFF2] cursor-pointer"
+              >
+                <X size={18} weight="regular" />
+              </button>
+            </div>
+
+            {nomFeedback && (
+              <div
+                className={`mb-4 flex items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-[13px] ${
+                  nomFeedback.type === "ok"
+                    ? "border-[#059669]/25 bg-[#059669]/[0.07] text-[#065F46]"
+                    : "border-[#C83E4D]/25 bg-[#C83E4D]/[0.07] text-[#9F1239]"
+                }`}
+              >
+                {nomFeedback.type === "ok" ? (
+                  <CheckCircle size={17} weight="fill" className="shrink-0 text-[#059669]" />
+                ) : (
+                  <WarningCircle size={17} weight="fill" className="shrink-0 text-[#C83E4D]" />
+                )}
+                <span>{nomFeedback.text}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitNomination} className="space-y-3.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block space-y-1">
+                  <span className="text-[12.5px] font-medium text-[#525866]">
+                    Builder&apos;s name *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Tunde Bakare"
+                    value={nomName}
+                    onChange={(e) => setNomName(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[14px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[12.5px] font-medium text-[#525866]">
+                    @username (optional)
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="@handle"
+                    value={nomHandle}
+                    onChange={(e) => setNomHandle(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[14px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block space-y-1">
+                  <span className="text-[12.5px] font-medium text-[#525866]">
+                    University *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. FUTA, UNILAG, OAU"
+                    value={nomCampus}
+                    onChange={(e) => setNomCampus(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[14px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[12.5px] font-medium text-[#525866]">
+                    WhatsApp number *
+                  </span>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="e.g. 0803 123 4567"
+                    value={nomWhatsapp}
+                    onChange={(e) => setNomWhatsapp(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[14px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-[12.5px] font-medium text-[#525866]">
+                  Why should we feature them? *
+                </span>
+                <textarea
+                  rows={3}
+                  required
+                  maxLength={400}
+                  placeholder="What did they build on campus and what impact has it had?"
+                  value={nomReason}
+                  onChange={(e) => setNomReason(e.target.value)}
+                  className="w-full resize-none rounded-xl border border-[#E2E4E9] bg-white p-3 text-[16px] sm:text-[14px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                />
+              </label>
+
+              <button
+                type="submit"
+                disabled={nomSubmitting}
+                className="h-11 w-full rounded-xl bg-[#0B0C0E] px-4 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] disabled:opacity-50 cursor-pointer"
+              >
+                {nomSubmitting ? "Sending nomination…" : "Send nomination"}
+              </button>
+            </form>
           </div>
         </div>
       )}

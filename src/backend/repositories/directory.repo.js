@@ -218,7 +218,7 @@ function collectBuilderProducts(products, handle) {
   return matched;
 }
 
-export async function fetchBuilders(campusSlug = null) {
+export async function fetchAllBuilders(campusSlug = null) {
   const supabase = createPublicSupabaseClient();
 
   const [
@@ -239,6 +239,10 @@ export async function fetchBuilders(campusSlug = null) {
   let mapped = (builders || []).map((b) => {
     const campus = campusById.get(b.campus_id) || {};
     const builderProducts = collectBuilderProducts(products, b.handle);
+    const totalUpvotes = builderProducts.reduce(
+      (sum, p) => sum + (p.upvotes || 0),
+      0
+    );
     return {
       id: b.id,
       handle: b.handle,
@@ -251,6 +255,7 @@ export async function fetchBuilders(campusSlug = null) {
       featuredProduct:
         b.featured_product || builderProducts[0]?.name || "Campus Build",
       moreCount: builderProducts.length,
+      totalUpvotes,
       productSlugs: builderProducts.map((p) => p.slug),
       products: builderProducts,
       initials: b.initials || b.name.slice(0, 2).toUpperCase(),
@@ -266,12 +271,27 @@ export async function fetchBuilders(campusSlug = null) {
 
   if (campusSlug) {
     mapped = mapped.filter((b) => b.campusSlug === campusSlug);
-  } else {
-    const featured = mapped.filter((b) => b.isFeatured);
-    if (featured.length > 0) mapped = featured;
   }
 
+  // Sort: featured first, then highest peer upvotes, then most shipped products
+  mapped.sort(
+    (a, b) =>
+      Number(b.isFeatured) - Number(a.isFeatured) ||
+      b.totalUpvotes - a.totalUpvotes ||
+      b.products.length - a.products.length
+  );
+
   return mapped;
+}
+
+export async function fetchBuilders(campusSlug = null) {
+  const all = await fetchAllBuilders(campusSlug);
+  if (campusSlug) return all;
+
+  // Homepage "Meet the Builders": only builders with >= 1 approved product,
+  // admin-featured first, then top upvoted, capped at 8.
+  const qualified = all.filter((b) => b.products.length > 0);
+  return qualified.slice(0, 8);
 }
 
 export async function fetchBuilderByHandle(handle) {

@@ -19,7 +19,7 @@ import { useUserProfile } from "@/lib/userProfileStore";
 const DESKTOP_NAV = [
   { key: "discover", href: "/discover", label: "Discover", icon: Compass, iconOnly: true },
   { key: "campuses", href: "/campuses", label: "Campuses", icon: Buildings, iconOnly: true },
-  { key: "builders", href: "/discover#builders", label: "Builders", icon: UsersThree, iconOnly: true },
+  { key: "builders", href: "/builders", label: "Builders", icon: UsersThree, iconOnly: true },
   { key: "leaderboard", href: "/discover#leaderboard", label: "Leaderboard", icon: Trophy, iconOnly: true },
 ];
 
@@ -37,9 +37,11 @@ export default function TopBar() {
 
   const activeKey = pathname?.startsWith("/profile")
     ? "profile"
-    : pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
+    : pathname?.startsWith("/campus")
       ? "campuses"
-      : "discover";
+      : pathname?.startsWith("/builder")
+        ? "builders"
+        : "discover";
 
   return (
     <header

@@ -332,13 +332,6 @@ export default function BuildersSpotlight({ builders = [] }) {
 
               <div className="flex items-center gap-3">
                 <Link
-                  href="/campuses"
-                  className="text-[13px] font-medium text-[#525866] transition-colors duration-150 hover:text-[#0B0C0E]"
-                >
-                  All builders
-                </Link>
-
-                <Link
                   href={`/builder/${selected.handle}`}
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-3.5 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
                 >

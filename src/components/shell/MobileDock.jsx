@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Compass,
   Buildings,
   PlusSquare,
-  Trophy,
+  UsersThree,
 } from "@phosphor-icons/react";
 
 const DOCK_ITEMS = [
@@ -21,36 +20,15 @@ const DOCK_ITEMS = [
     emphasized: true,
   },
   {
-    key: "leaderboard",
-    href: "/discover#leaderboard",
-    label: "Leaderboard",
-    Icon: Trophy,
+    key: "builders",
+    href: "/builders",
+    label: "Builders",
+    Icon: UsersThree,
   },
 ];
 
 export default function MobileDock() {
   const pathname = usePathname();
-  const router = useRouter();
-  const [hash, setHash] = useState("");
-
-  useEffect(() => {
-    const syncHash = () => {
-      setHash(typeof window !== "undefined" ? window.location.hash : "");
-    };
-    syncHash();
-    window.addEventListener("hashchange", syncHash);
-    return () => window.removeEventListener("hashchange", syncHash);
-  }, [pathname]);
-
-  // If landing on /discover#leaderboard from another page, ensure smooth scroll to #leaderboard
-  useEffect(() => {
-    if (pathname === "/discover" && hash === "#leaderboard") {
-      const target = document.getElementById("leaderboard");
-      if (target) {
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }
-  }, [pathname, hash]);
 
   const activeKey = pathname?.startsWith("/profile")
     ? null
@@ -58,41 +36,17 @@ export default function MobileDock() {
       ? "submit"
       : pathname?.startsWith("/campus")
         ? "campuses"
-        : pathname === "/discover" && hash === "#leaderboard"
-          ? "leaderboard"
+        : pathname?.startsWith("/builder")
+          ? "builders"
           : pathname === "/discover" || pathname?.startsWith("/stories")
             ? "discover"
             : null;
 
-  const handleDockClick = (e, key, href) => {
-    if (key === "leaderboard") {
-      if (pathname === "/discover") {
-        e.preventDefault();
-        setHash("#leaderboard");
-        window.history.replaceState(null, "", "/discover#leaderboard");
-        const el = document.getElementById("leaderboard");
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-        return;
-      }
+  const handleDockClick = (e, key) => {
+    if (key === "discover" && pathname === "/discover") {
       e.preventDefault();
-      setHash("#leaderboard");
-      router.push(href);
-      return;
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
-
-    if (key === "discover") {
-      setHash("");
-      if (pathname === "/discover") {
-        e.preventDefault();
-        window.history.replaceState(null, "", "/discover");
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-      return;
-    }
-
-    setHash("");
   };
 
   return (
@@ -110,7 +64,7 @@ export default function MobileDock() {
             <Link
               key={key}
               href={href}
-              onClick={(e) => handleDockClick(e, key, href)}
+              onClick={(e) => handleDockClick(e, key)}
               aria-label={label}
               aria-current={isActive ? "page" : undefined}
               className={`flex items-center justify-center transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${

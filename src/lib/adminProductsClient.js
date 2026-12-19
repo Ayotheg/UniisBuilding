@@ -285,3 +285,43 @@ export async function moderateAdminCommunity(id, nextStatus) {
 
   return { mode: "supabase", community: data.community };
 }
+
+export async function fetchAdminBuilders() {
+  const res = await fetch("/api/admin/builders", {
+    method: "GET",
+    credentials: "same-origin",
+  });
+
+  if (res.status === 503) {
+    return { mode: "mock", builders: [] };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data?.error || "Unable to fetch builders");
+    err.status = res.status;
+    throw err;
+  }
+
+  return { mode: "supabase", builders: data.builders || [] };
+}
+
+export async function toggleBuilderFeatured(id, isFeatured) {
+  const res = await fetch("/api/admin/builders", {
+    method: "PATCH",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, isFeatured }),
+  });
+
+  if (res.status === 503) {
+    return { mode: "mock", builder: { id, is_featured: isFeatured } };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || "Failed to update builder");
+  }
+
+  return { mode: "supabase", builder: data.builder };
+}

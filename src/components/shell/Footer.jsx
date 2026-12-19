@@ -5,14 +5,14 @@ import FitGlyph from "@/components/glyph/FitGlyph";
 const EXPLORE_LINKS = [
   { label: "Discover", href: "/discover" },
   { label: "Campuses", href: "/campuses" },
-  { label: "Builders", href: "/discover#builders" },
-  { label: "Leaderboard", href: "/discover#leaderboard" },
+  { label: "Builders", href: "/builders" },
+  { label: "Stories", href: "/stories" },
 ];
 
 const CONTRIBUTE_LINKS = [
   { label: "Submit product", href: "/submit" },
-  { label: "Nominate a builder", href: "/discover#builders" },
-  { label: "Add a campus", href: "/submit?newCampus=1" },
+  { label: "Add a community", href: "/submit?type=community" },
+  { label: "Put your campus on the map", href: "/campuses/claim" },
 ];
 
 const COMMUNITY_LINKS = [
@@ -41,7 +41,7 @@ export default function Footer() {
             </p>
             <div className="pt-1">
               <Link
-                href="/submit?newCampus=1"
+                href="/campuses/claim"
                 className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-4 text-[13.5px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
               >
                 <span>Put your campus on the map</span>

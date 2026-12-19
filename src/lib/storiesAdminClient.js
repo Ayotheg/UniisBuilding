@@ -148,3 +148,58 @@ export async function uploadStoryImage(file) {
     mode: "supabase",
   };
 }
+
+export async function deleteEditorStory(slug) {
+  const res = await fetch(`/api/admin/stories/${encodeURIComponent(slug)}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+  });
+
+  if (res.status === 503) {
+    const remaining = readLocalStoriesFallback().filter((s) => s.slug !== slug);
+    try {
+      window.localStorage.setItem(LOCAL_DRAFTS_KEY, JSON.stringify(remaining));
+    } catch {
+      // Ignore
+    }
+    return { mode: "mock", deleted: true };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || "Failed to delete story");
+  }
+  return { mode: "supabase", deleted: true };
+}
+
+export async function fetchStoryNominations() {
+  const res = await fetch("/api/nominations", {
+    method: "GET",
+    credentials: "same-origin",
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data?.nominations) ? data.nominations : [];
+}
+
+export async function updateStoryNomination(id, status) {
+  const res = await fetch(`/api/admin/nominations/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error || "Failed to update nomination");
+  return data;
+}
+
+export async function deleteStoryNomination(id) {
+  const res = await fetch(`/api/admin/nominations/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error || "Failed to delete nomination");
+  return data;
+}

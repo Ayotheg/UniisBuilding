@@ -51,6 +51,10 @@ export async function POST(request) {
       typeof payload?.campusSlug === "string"
         ? payload.campusSlug.trim().toLowerCase()
         : "";
+    const newCampus =
+      payload?.newCampus && typeof payload.newCampus === "object"
+        ? payload.newCampus
+        : null;
     const url = normalizeHttpUrl(payload?.url);
 
     if (name.length < 2 || name.length > 80) {
@@ -59,9 +63,9 @@ export async function POST(request) {
         { status: 400 }
       );
     }
-    if (!campusSlug) {
+    if (!campusSlug && !newCampus?.name) {
       return NextResponse.json(
-        { error: "Please select a university." },
+        { error: "Please select a university or enter your university name." },
         { status: 400 }
       );
     }
@@ -75,13 +79,71 @@ export async function POST(request) {
       );
     }
 
-    const { data: campus, error: campusErr } = await supabase
-      .from("campuses")
-      .select("id, slug, short")
-      .eq("slug", campusSlug)
-      .maybeSingle();
+    let campus = null;
+    if (newCampus?.name) {
+      const reqName = String(newCampus.name).trim().slice(0, 120);
+      const reqShortRaw = String(newCampus.short || "").trim().toUpperCase();
+      const reqShort = (
+        reqShortRaw ||
+        reqName
+          .split(/\s+/)
+          .map((w) => w[0])
+          .join("")
+          .toUpperCase()
+      ).slice(0, 12);
+      const reqSlug = (reqShort || reqName)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 40);
+      const reqCity = String(newCampus.city || "").trim().slice(0, 60) || "Nigeria";
+      const reqState = String(newCampus.state || "").trim().slice(0, 60) || "Campus";
 
-    if (campusErr) throw campusErr;
+      if (reqName.length < 3 || !reqSlug) {
+        return NextResponse.json(
+          { error: "Enter a valid university name and acronym." },
+          { status: 400 }
+        );
+      }
+
+      const { data: existingCampus } = await supabase
+        .from("campuses")
+        .select("id, slug, short")
+        .eq("slug", reqSlug)
+        .maybeSingle();
+
+      if (existingCampus) {
+        campus = existingCampus;
+      } else {
+        const { data: createdCampus, error: createErr } = await supabase
+          .from("campuses")
+          .insert({
+            slug: reqSlug,
+            short: reqShort,
+            name: reqName,
+            city: reqCity,
+            state: reqState,
+            tagline: "Student-built campus innovation",
+            color: "#0B0C0E",
+            is_approved: false,
+          })
+          .select("id, slug, short")
+          .single();
+
+        if (createErr) throw createErr;
+        campus = createdCampus;
+      }
+    } else {
+      const { data: foundCampus, error: campusErr } = await supabase
+        .from("campuses")
+        .select("id, slug, short")
+        .eq("slug", campusSlug)
+        .maybeSingle();
+
+      if (campusErr) throw campusErr;
+      campus = foundCampus;
+    }
+
     if (!campus) {
       return NextResponse.json(
         { error: "Selected university was not found." },

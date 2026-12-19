@@ -5,6 +5,7 @@ import { BUILDERS } from "@/data/builders";
 import { STORIES } from "@/data/stories";
 import { isSupabaseConfigured } from "@/backend/supabase/config";
 import {
+  fetchAllBuilders,
   fetchBuilderByHandle,
   fetchBuilders,
   fetchCampusBySlug,
@@ -218,6 +219,17 @@ export async function getBuilders(campusSlug = null) {
     () => fetchBuilders(campusSlug),
     () => getMockBuilders(campusSlug),
     `getBuilders(${campusSlug || "all"})`
+  );
+}
+
+export async function getAllBuilders(campusSlug = null) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  return withFallback(
+    () => fetchAllBuilders(campusSlug),
+    () => getMockBuilders(campusSlug),
+    `getAllBuilders(${campusSlug || "all"})`
   );
 }
 

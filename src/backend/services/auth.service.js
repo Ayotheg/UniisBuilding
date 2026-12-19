@@ -161,12 +161,8 @@ export async function provisionBuilderForUser(supabase, user) {
   if (fetchErr) throw fetchErr;
 
   if (existing) {
-    // Keep stored Google profile photo synced if column exists
-    if (
-      supportsAvatarUrlCol &&
-      googleAvatarUrl &&
-      existing.avatar_url !== googleAvatarUrl
-    ) {
+    // Only backfill Google profile photo when builder hasn't set a custom photo yet
+    if (supportsAvatarUrlCol && googleAvatarUrl && !existing.avatar_url) {
       const { data: synced } = await supabase
         .from("builders")
         .update({ avatar_url: googleAvatarUrl })
@@ -307,6 +303,19 @@ export async function updateBuilderProfile(supabase, user, patch) {
 
   if (typeof patch.handle === "string" && patch.handle.trim()) {
     updates.handle = slugifyHandle(patch.handle);
+    affectsPublicDirectory = true;
+  }
+
+  if ("avatarUrl" in patch) {
+    if (patch.avatarUrl === null || patch.avatarUrl === "") {
+      // Reset back to Google Auth photo
+      updates.avatar_url = extractGoogleAvatarUrl(user);
+    } else if (
+      typeof patch.avatarUrl === "string" &&
+      /^https?:\/\//i.test(patch.avatarUrl.trim())
+    ) {
+      updates.avatar_url = patch.avatarUrl.trim().slice(0, 500);
+    }
     affectsPublicDirectory = true;
   }
 

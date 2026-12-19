@@ -68,6 +68,19 @@ export default function SubmitProductForm({
   const [commUrl, setCommUrl] = useState("");
   const [submittedCommunity, setSubmittedCommunity] = useState(null);
 
+  // Always sync active tab & campus when navigating via query params (e.g. /submit?type=community)
+  useEffect(() => {
+    setSubmitType(queryType);
+  }, [queryType]);
+
+  useEffect(() => {
+    if (queryNewCampus) {
+      setCampusSlug("__other__");
+    } else if (queryCampus) {
+      setCampusSlug(queryCampus);
+    }
+  }, [queryCampus, queryNewCampus]);
+
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
   const [liveUrl, setLiveUrl] = useState("");
@@ -298,23 +311,39 @@ export default function SubmitProductForm({
       return;
     }
 
-    const targetCampusSlug =
-      campusSlug === "__other__" ? campuses[0]?.slug || "futa" : campusSlug;
+    const isNewCampus = campusSlug === "__other__";
+    if (isNewCampus && newCampusName.trim().length < 3) {
+      setErrorMsg("Enter your university's full name (e.g. Babcock University).");
+      return;
+    }
 
     setSubmitting(true);
     try {
       const res = await submitCommunity({
         name: trimmedName,
         url: trimmedUrl,
-        campusSlug: targetCampusSlug,
+        campusSlug: isNewCampus ? undefined : campusSlug,
+        newCampus: isNewCampus
+          ? {
+              name: newCampusName.trim(),
+              short: newCampusShort.trim(),
+              city: newCampusCity.trim(),
+              state: newCampusState.trim(),
+            }
+          : undefined,
       });
       setSubmittedCommunity(
         res.community || {
           name: trimmedName,
-          campusSlug: targetCampusSlug,
-          campusShort:
-            campuses.find((c) => c.slug === targetCampusSlug)?.short ||
-            targetCampusSlug.toUpperCase(),
+          campusSlug: isNewCampus
+            ? (newCampusShort.trim() || newCampusName.trim())
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+            : campusSlug,
+          campusShort: isNewCampus
+            ? (newCampusShort.trim() || newCampusName.trim()).toUpperCase()
+            : campuses.find((c) => c.slug === campusSlug)?.short ||
+              campusSlug.toUpperCase(),
         }
       );
     } catch (err) {
@@ -458,15 +487,34 @@ export default function SubmitProductForm({
             </p>
           </div>
 
-          <SegmentedNav
-            items={SUBMIT_TYPE_TABS}
-            activeKey={submitType}
-            onChange={(next) => {
-              setErrorMsg("");
-              setSubmitType(next);
-            }}
-            ariaLabel="Submission type"
-          />
+          <div
+            role="tablist"
+            aria-label="Submission type"
+            className="inline-flex w-fit shrink-0 items-center gap-1 rounded-full bg-[#EFEFF2] p-1"
+          >
+            {SUBMIT_TYPE_TABS.map((tab) => {
+              const active = submitType === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setErrorMsg("");
+                    setSubmitType(tab.key);
+                  }}
+                  className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+                    active
+                      ? "bg-[#0B0C0E] text-white shadow-2xs"
+                      : "text-[#525866] hover:text-[#0B0C0E]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -537,11 +585,7 @@ export default function SubmitProductForm({
                     University *
                   </span>
                   <select
-                    value={
-                      campusSlug === "__other__"
-                        ? campuses[0]?.slug || "futa"
-                        : campusSlug
-                    }
+                    value={campusSlug}
                     onChange={(e) => setCampusSlug(e.target.value)}
                     className="h-11 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[14px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
                   >
@@ -550,8 +594,49 @@ export default function SubmitProductForm({
                         {c.short} — {c.name}
                       </option>
                     ))}
+                    <option value="__other__">
+                      + My university isn&apos;t listed (request new campus)
+                    </option>
                   </select>
                 </label>
+
+                {campusSlug === "__other__" && (
+                  <div className="space-y-3 rounded-2xl border border-[#E2E4E9] bg-[#F7F7F8] p-4">
+                    <p className="text-[12.5px] font-medium text-[#3F4450]">
+                      Put your university on UniBuilds
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <label className="block space-y-1 sm:col-span-2">
+                        <span className="text-[12px] font-medium text-[#525866]">
+                          University full name *
+                        </span>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Babcock University"
+                          value={newCampusName}
+                          onChange={(e) => setNewCampusName(e.target.value)}
+                          className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[12px] font-medium text-[#525866]">
+                          Acronym
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={12}
+                          placeholder="e.g. BU"
+                          value={newCampusShort}
+                          onChange={(e) =>
+                            setNewCampusShort(e.target.value.toUpperCase())
+                          }
+                          className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] font-semibold uppercase text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                )}
 
                 <label className="block space-y-1.5">
                   <span className="text-[13px] font-medium text-[#3F4450]">

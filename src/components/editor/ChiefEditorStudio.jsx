@@ -15,6 +15,9 @@ import {
   SlidersHorizontal,
   CaretDown,
   UploadSimple,
+  Trash,
+  WhatsappLogo,
+  Tray,
   X,
 } from "@phosphor-icons/react";
 import TiptapStoryEditor, {
@@ -23,9 +26,27 @@ import TiptapStoryEditor, {
 import {
   fetchEditorStories,
   saveEditorStory,
+  deleteEditorStory,
+  fetchStoryNominations,
+  updateStoryNomination,
+  deleteStoryNomination,
 } from "@/lib/storiesAdminClient";
 import { uploadProductLogo } from "@/lib/submissionsClient";
 import { signInWithGoogle } from "@/lib/authClient";
+
+function buildWhatsAppLink(rawPhone = "", builderName = "") {
+  const digits = String(rawPhone || "").replace(/\D/g, "");
+  if (!digits) return null;
+  // Normalize Nigerian local numbers starting with 0 (e.g. 0803... -> 234803...)
+  const intl =
+    digits.length === 11 && digits.startsWith("0")
+      ? `234${digits.slice(1)}`
+      : digits;
+  const msg = encodeURIComponent(
+    `Hi ${builderName || "there"}! Reaching out from UniBuilds Editorial—you were nominated to be featured in a Top Builder Story!`
+  );
+  return `https://wa.me/${intl}?text=${msg}`;
+}
 
 const PORTRAIT_SWATCHES = [
   { hex: "#1F2937", label: "Slate" },
@@ -56,6 +77,9 @@ export default function ChiefEditorStudio({
   // Mobile-specific drawers so the phone writing screen stays clean & immediate
   const [mobileStoriesDrawerOpen, setMobileStoriesDrawerOpen] = useState(false);
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
+  const [leadsOpen, setLeadsOpen] = useState(false);
+  const [nominations, setNominations] = useState([]);
+  const [deletingStory, setDeletingStory] = useState(false);
 
   // Active Story Form State (1:1 with Backend `POST /api/admin/stories`)
   const [storyKey, setStoryKey] = useState("new-0");
@@ -101,9 +125,62 @@ export default function ChiefEditorStudio({
     }
   };
 
+  const loadNominations = async () => {
+    try {
+      const list = await fetchStoryNominations();
+      setNominations(list);
+    } catch {
+      // Ignore if migration 0009 hasn't been run yet
+    }
+  };
+
   useEffect(() => {
     loadStories();
+    loadNominations();
   }, []);
+
+  const handleDeleteCurrentStory = async () => {
+    if (isNew || !slug) return;
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Delete "${title || slug}" permanently?`)
+    ) {
+      return;
+    }
+    setDeletingStory(true);
+    setFeedback(null);
+    try {
+      await deleteEditorStory(slug);
+      startNewDraft();
+      await loadStories();
+      setFeedback({ type: "ok", text: "Story deleted." });
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err?.message || "Could not delete story.",
+      });
+    } finally {
+      setDeletingStory(false);
+    }
+  };
+
+  const handleUpdateLead = async (id, nextStatus) => {
+    try {
+      await updateStoryNomination(id, nextStatus);
+      await loadNominations();
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleDeleteLead = async (id) => {
+    try {
+      await deleteStoryNomination(id);
+      await loadNominations();
+    } catch {
+      // Ignore
+    }
+  };
 
   const campusProducts = useMemo(() => {
     return products.filter((p) => p.campusSlug === campusSlug);
@@ -333,8 +410,37 @@ export default function ChiefEditorStudio({
             </button>
           </div>
 
-          {/* Right: Live View + Save Draft (icon-only on phones, labeled on sm+) + Publish */}
+          {/* Right: Story Leads + Live View + Delete + Save Draft + Publish */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setLeadsOpen(true)}
+              aria-label="Story nominations"
+              title="Story nominations"
+              className="card-ring relative inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-white px-2.5 text-[12.5px] font-medium text-[#0B0C0E] hover:bg-[#FAFAFC] cursor-pointer"
+            >
+              <Tray size={16} weight="duotone" className="text-[#525866]" />
+              <span className="hidden sm:inline">Leads</span>
+              {nominations.filter((n) => n.status === "new").length > 0 && (
+                <span className="rounded-full bg-[#1D4ED8] px-1.5 py-0.2 font-numbers tabular-nums text-[10.5px] font-semibold text-white">
+                  {nominations.filter((n) => n.status === "new").length}
+                </span>
+              )}
+            </button>
+
+            {!isNew && slug && (
+              <button
+                type="button"
+                disabled={deletingStory}
+                onClick={handleDeleteCurrentStory}
+                aria-label="Delete story"
+                title="Delete story"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[#8C93A3] transition-colors duration-150 hover:bg-[#C83E4D]/10 hover:text-[#C83E4D] disabled:opacity-50 cursor-pointer"
+              >
+                <Trash size={16} weight="regular" />
+              </button>
+            )}
+
             {!isNew && slug && status === "published" && (
               <Link
                 href={`/stories/${slug}`}
@@ -723,6 +829,136 @@ export default function ChiefEditorStudio({
           </div>
         </div>
       </div>
+
+      {/* Story Nominations (WhatsApp Leads) Modal */}
+      {leadsOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/30 backdrop-blur-[1.5px] sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Builder story nominations"
+          onClick={() => setLeadsOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[75vh] overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="font-title text-[18px] font-bold text-[#0B0C0E]">
+                  Story Leads ({nominations.length})
+                </h2>
+                <p className="text-[12.5px] text-[#6B7280]">
+                  Builders nominated by students—reach out directly on WhatsApp.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLeadsOpen(false)}
+                aria-label="Close leads"
+                className="flex h-8 w-8 items-center justify-center rounded-xl text-[#6B7280] hover:bg-[#EFEFF2] cursor-pointer"
+              >
+                <X size={17} weight="regular" />
+              </button>
+            </div>
+
+            {nominations.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#E2E4E9] px-5 py-10 text-center text-[13.5px] text-[#8C93A3]">
+                No story nominations yet. Students can nominate builders from
+                their Profile page.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {nominations.map((lead) => {
+                  const waUrl = buildWhatsAppLink(
+                    lead.whatsapp_number,
+                    lead.builder_name
+                  );
+                  return (
+                    <div
+                      key={lead.id}
+                      className="rounded-2xl border border-[#E8E9EF] bg-[#FAFAFC] p-4 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-title text-[15px] font-bold text-[#0B0C0E]">
+                              {lead.builder_name}
+                            </p>
+                            {lead.builder_handle && (
+                              <span className="font-mono text-[11.5px] text-[#8C93A3]">
+                                @{lead.builder_handle}
+                              </span>
+                            )}
+                            <span
+                              className={`rounded-full px-2 py-0.5 font-mono text-[10px] uppercase ${
+                                lead.status === "contacted"
+                                  ? "bg-[#059669]/12 text-[#059669]"
+                                  : lead.status === "archived"
+                                    ? "bg-[#EFEFF2] text-[#6B7280]"
+                                    : "bg-[#1D4ED8]/10 text-[#1D4ED8]"
+                              }`}
+                            >
+                              {lead.status}
+                            </span>
+                          </div>
+                          <p className="text-[12px] text-[#6B7280]">
+                            {lead.campus_name} · {lead.whatsapp_number}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLead(lead.id)}
+                          aria-label="Delete lead"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#9CA3AF] hover:bg-[#EFEFF2] hover:text-[#C83E4D] cursor-pointer"
+                        >
+                          <Trash size={14} weight="regular" />
+                        </button>
+                      </div>
+
+                      <p className="text-[13px] leading-relaxed text-[#3F4450]">
+                        {lead.reason}
+                      </p>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        {waUrl ? (
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => {
+                              if (lead.status === "new") {
+                                handleUpdateLead(lead.id, "contacted");
+                              }
+                            }}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#059669] px-3 text-[12px] font-semibold text-white hover:bg-[#047857]"
+                          >
+                            <WhatsappLogo size={15} weight="fill" />
+                            <span>Chat on WhatsApp</span>
+                          </a>
+                        ) : (
+                          <span />
+                        )}
+
+                        {lead.status !== "contacted" && (
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateLead(lead.id, "contacted")}
+                            className="rounded-lg px-2.5 py-1 text-[12px] font-medium text-[#525866] hover:bg-[#EFEFF2] hover:text-[#0B0C0E] cursor-pointer"
+                          >
+                            Mark contacted
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Mobile Slide-Up Half-Sheet for Switching Drafts / Published Stories */}
       {mobileStoriesDrawerOpen && (

@@ -13,9 +13,11 @@ import {
   WarningCircle,
   ClockCounterClockwise,
   Plus,
+  Star,
 } from "@phosphor-icons/react";
 import SegmentedNav from "@/components/shell/SegmentedNav";
 import LogoTile from "@/components/ui/LogoTile";
+import Avatar from "@/components/ui/Avatar";
 import {
   fetchAdminProducts,
   moderateAdminProduct,
@@ -23,6 +25,8 @@ import {
   saveAdminCampus,
   fetchAdminCommunities,
   moderateAdminCommunity,
+  fetchAdminBuilders,
+  toggleBuilderFeatured,
 } from "@/lib/adminProductsClient";
 import { signInWithGoogle } from "@/lib/authClient";
 
@@ -30,6 +34,7 @@ const SECTION_TABS = [
   { key: "products", label: "Products" },
   { key: "communities", label: "Communities" },
   { key: "campuses", label: "Universities" },
+  { key: "builders", label: "Builders" },
 ];
 
 const STATUS_TABS = [
@@ -54,6 +59,7 @@ export default function AdminModerationQueue() {
   const [products, setProducts] = useState([]);
   const [communities, setCommunities] = useState([]);
   const [campuses, setCampuses] = useState([]);
+  const [builders, setBuilders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState("loading"); // "loading" | "supabase" | "mock" | "unauthorized" | "forbidden"
   const [authMsg, setAuthMsg] = useState("");
@@ -142,15 +148,64 @@ export default function AdminModerationQueue() {
     }
   }, []);
 
+  const loadBuilders = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetchAdminBuilders();
+      setMode(res.mode);
+      setBuilders(res.builders);
+    } catch (err) {
+      if (err?.status === 401) {
+        setMode("unauthorized");
+        setAuthMsg(err.message);
+      } else if (err?.status === 403) {
+        setMode("forbidden");
+        setAuthMsg(err.message);
+      } else {
+        setToast({
+          type: "err",
+          text: err?.message || "Failed to load builders",
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (section === "campuses") {
       loadCampuses();
     } else if (section === "communities") {
       loadCommunities(statusFilter);
+    } else if (section === "builders") {
+      loadBuilders();
     } else {
       loadQueue(statusFilter);
     }
-  }, [section, statusFilter, loadQueue, loadCampuses, loadCommunities]);
+  }, [section, statusFilter, loadQueue, loadCampuses, loadCommunities, loadBuilders]);
+
+  const handleToggleFeaturedBuilder = async (b) => {
+    setBusyId(b.id);
+    setToast(null);
+    try {
+      const next = !b.isFeatured;
+      await toggleBuilderFeatured(b.id, next);
+      setToast({
+        type: "ok",
+        text: next
+          ? `${b.name} pinned to Homepage "Meet the Builders".`
+          : `${b.name} unpinned from homepage spotlight.`,
+      });
+      await loadBuilders();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not update builder",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleModerateCommunity = async (comm, nextStatus) => {
     setBusyId(comm.id);
@@ -350,14 +405,18 @@ export default function AdminModerationQueue() {
                 ? "Universities"
                 : section === "communities"
                   ? "Campus communities"
-                  : "Product submissions"}
+                  : section === "builders"
+                    ? "Featured builders"
+                    : "Product submissions"}
             </h1>
             <p className="mt-0.5 text-[13.5px] text-[#6B7280]">
               {section === "campuses"
                 ? "Add new schools (like Babcock, UNIBEN, UNILORIN) or approve student campus requests."
                 : section === "communities"
                   ? "Verify and approve student tech clubs, GDG chapters, and campus hubs."
-                  : "Approve live campus products to publish them to the directory & leaderboard."}
+                  : section === "builders"
+                    ? "Pin top builders to the Homepage spotlight (max 8 shown; auto-fills by upvotes)."
+                    : "Approve live campus products to publish them to the directory & leaderboard."}
             </p>
           </div>
 
@@ -403,7 +462,90 @@ export default function AdminModerationQueue() {
         )}
 
         {/* Campuses Section: Add University Form + All Campuses List */}
-        {section === "campuses" ? (
+        {section === "builders" ? (
+          loading ? (
+            <div className="space-y-3">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="card-ring h-20 animate-pulse rounded-3xl bg-white"
+                />
+              ))}
+            </div>
+          ) : builders.length === 0 ? (
+            <div className="card-ring rounded-3xl bg-white px-6 py-14 text-center space-y-1.5">
+              <p className="font-title text-[17px] font-bold text-[#0B0C0E]">
+                No registered builders yet
+              </p>
+              <p className="text-[13.5px] text-[#6B7280]">
+                Builders appear here as soon as students sign in and ship products.
+              </p>
+            </div>
+          ) : (
+            <div className="card-ring divide-y divide-[#F0F1F4] overflow-hidden rounded-3xl bg-white">
+              {builders.map((b) => {
+                const isBusy = busyId === b.id;
+                return (
+                  <div
+                    key={b.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar
+                        src={b.avatarUrl}
+                        name={b.name}
+                        initials={b.initials}
+                        bg={b.avatarBg}
+                        size="md"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/builder/${b.handle}`}
+                            className="truncate font-title text-[15px] font-bold text-[#0B0C0E] hover:text-[#1D4ED8]"
+                          >
+                            {b.name}
+                          </Link>
+                          <span className="font-mono text-[11.5px] text-[#8C93A3]">
+                            @{b.handle}
+                          </span>
+                          {b.campusShort && (
+                            <span className="rounded-full bg-[#EFEFF2] px-2 py-0.5 text-[10.5px] font-medium text-[#525866]">
+                              {b.campusShort}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[12px] text-[#6B7280]">
+                          {b.productCount} live{" "}
+                          {b.productCount === 1 ? "product" : "products"} ·{" "}
+                          {b.upvotes} upvotes
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleToggleFeaturedBuilder(b)}
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[12.5px] font-medium transition-colors duration-150 disabled:opacity-50 cursor-pointer ${
+                        b.isFeatured
+                          ? "bg-[#0B0C0E] text-white hover:bg-[#1E2026]"
+                          : "card-ring bg-white text-[#3F4450] hover:bg-[#FAFAFC] hover:text-[#0B0C0E]"
+                      }`}
+                    >
+                      <Star
+                        size={14}
+                        weight={b.isFeatured ? "fill" : "regular"}
+                        className={b.isFeatured ? "text-[#FBBF24]" : ""}
+                      />
+                      <span>{b.isFeatured ? "Featured" : "Feature"}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : section === "campuses" ? (
           <div className="space-y-5">
             <form
               onSubmit={handleCreateCampus}
