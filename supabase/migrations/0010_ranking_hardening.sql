@@ -162,3 +162,13 @@ create index if not exists idx_builders_lower_handle
   on public.builders (lower(handle));
 
 drop index if exists public.idx_upvotes_product_id;
+
+-- 6. Allow authenticated users to delete their own builder profile (cascades products/upvotes)
+grant delete on public.builders to authenticated;
+
+drop policy if exists "Authenticated users can delete own builder profile" on public.builders;
+create policy "Authenticated users can delete own builder profile"
+  on public.builders
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);

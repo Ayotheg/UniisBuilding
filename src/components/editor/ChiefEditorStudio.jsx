@@ -435,9 +435,9 @@ export default function ChiefEditorStudio({
                 onClick={handleDeleteCurrentStory}
                 aria-label="Delete story"
                 title="Delete story"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[#8C93A3] transition-colors duration-150 hover:bg-[#C83E4D]/10 hover:text-[#C83E4D] disabled:opacity-50 cursor-pointer"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.08] text-[#C83E4D] transition-colors duration-150 hover:bg-[#C83E4D]/15 disabled:opacity-50 cursor-pointer"
               >
-                <Trash size={16} weight="regular" />
+                <Trash size={16} weight="bold" />
               </button>
             )}
 

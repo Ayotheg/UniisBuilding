@@ -18,6 +18,7 @@ import {
   UploadSimple,
   CheckCircle,
   WarningCircle,
+  Trash,
   X,
 } from "@phosphor-icons/react";
 import Avatar from "@/components/ui/Avatar";
@@ -54,6 +55,9 @@ export default function ProfileView() {
   const [notifPanelOpen, setNotifPanelOpen] = useState(false);
   const [editSheetOpen, setEditSheetOpen] = useState(false);
   const [nominateOpen, setNominateOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [signedOutBanner, setSignedOutBanner] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
@@ -177,6 +181,32 @@ export default function ProfileView() {
       });
     } finally {
       setNomSubmitting(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeletingAccount(true);
+    setDeleteError("");
+    try {
+      const res = await fetch("/api/me", {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDeleteError(data?.error || "Could not delete your account.");
+        setDeletingAccount(false);
+        return;
+      }
+      try {
+        window.localStorage.removeItem("unibuilds.mock_profile.v1");
+      } catch {
+        // Ignore
+      }
+      window.location.assign("/");
+    } catch (err) {
+      setDeleteError(err?.message || "Could not delete your account.");
+      setDeletingAccount(false);
     }
   };
 
@@ -638,6 +668,30 @@ export default function ProfileView() {
                 className="text-[#9CA3AF] transition-transform duration-150 group-hover:translate-x-0.5"
               />
             </Link>
+
+            {/* Delete Account (only shown when authenticated) */}
+            {authenticated && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteError("");
+                  setDeleteModalOpen(true);
+                }}
+                className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[#C83E4D]/[0.04] cursor-pointer focus:outline-none focus-visible:bg-[#C83E4D]/[0.06]"
+              >
+                <span className="flex items-center gap-3">
+                  <Trash size={19} weight="regular" className="text-[#C83E4D]" />
+                  <span className="text-[14.5px] font-medium text-[#C83E4D]">
+                    Delete Account
+                  </span>
+                </span>
+                <CaretRight
+                  size={16}
+                  weight="regular"
+                  className="text-[#C83E4D]/60 transition-transform duration-150 group-hover:translate-x-0.5"
+                />
+              </button>
+            )}
           </div>
         </section>
       </div>
@@ -987,6 +1041,76 @@ export default function ProfileView() {
                 {nomSubmitting ? "Sending nomination…" : "Send nomination"}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Delete Account Confirmation Modal */}
+      {deleteModalOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Delete account confirmation"
+          onClick={() => !deletingAccount && setDeleteModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-xl sm:rounded-3xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#C83E4D]/12 text-[#C83E4D]">
+                  <Trash size={20} weight="duotone" />
+                </span>
+                <div>
+                  <h2 className="font-title text-[18px] font-bold text-[#0B0C0E]">
+                    Delete your account?
+                  </h2>
+                  <p className="text-[12.5px] text-[#6B7280]">
+                    This permanently removes your profile & data.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setDeleteModalOpen(false)}
+                aria-label="Close"
+                className="flex h-8 w-8 items-center justify-center rounded-xl text-[#6B7280] hover:bg-[#EFEFF2] cursor-pointer"
+              >
+                <X size={18} weight="regular" />
+              </button>
+            </div>
+
+            <p className="text-[13.5px] leading-relaxed text-[#3F4450]">
+              Your public builder page (<span className="font-mono text-[12.5px]">@{profile.handle}</span>),
+              submitted products, upvotes, and co-builder tags will be permanently deleted and cannot be undone.
+            </p>
+
+            {deleteError && (
+              <div className="rounded-xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.07] px-3.5 py-2.5 text-[13px] text-[#9F1239]">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setDeleteModalOpen(false)}
+                className="h-10 flex-1 rounded-xl bg-[#EFEFF2] text-[13.5px] font-medium text-[#3F4450] hover:text-[#0B0C0E] disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={handleDeleteAccount}
+                className="h-10 flex-1 rounded-xl bg-[#C83E4D] text-[13.5px] font-semibold text-white hover:bg-[#B02E3C] disabled:opacity-50 cursor-pointer"
+              >
+                {deletingAccount ? "Deleting…" : "Yes, delete"}
+              </button>
+            </div>
           </div>
         </div>
       )}
