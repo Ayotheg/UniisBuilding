@@ -10,6 +10,7 @@ import {
   fetchBuilders,
   fetchCampusBySlug,
   fetchCampuses,
+  fetchFooterCommunities,
   fetchLeaderboard,
   fetchProducts,
   fetchProductsByCampus,
@@ -144,6 +145,17 @@ async function withFallback(liveFn, mockFn, label) {
 }
 
 // ---- Exported Public Directory Queries ----
+
+export async function getFooterCommunities() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory");
+  return withFallback(
+    fetchFooterCommunities,
+    () => [],
+    "getFooterCommunities"
+  );
+}
 
 export async function getCampuses() {
   "use cache";

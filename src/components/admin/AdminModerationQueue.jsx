@@ -25,6 +25,7 @@ import {
   saveAdminCampus,
   fetchAdminCommunities,
   moderateAdminCommunity,
+  toggleCommunityFooterFeatured,
   fetchAdminBuilders,
   toggleBuilderFeatured,
 } from "@/lib/adminProductsClient";
@@ -226,6 +227,29 @@ export default function AdminModerationQueue() {
       setToast({
         type: "err",
         text: err?.message || "Could not update community",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleToggleCommunityFooter = async (comm) => {
+    setBusyId(comm.id);
+    setToast(null);
+    try {
+      const next = !comm.is_footer_featured;
+      await toggleCommunityFooterFeatured(comm.id, next);
+      setToast({
+        type: "ok",
+        text: next
+          ? `${comm.name} is now featured in the global Footer as a partner.`
+          : `${comm.name} removed from the global Footer (still live on its campus page).`,
+      });
+      await loadCommunities(statusFilter);
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not update footer feature",
       });
     } finally {
       setBusyId(null);
@@ -757,33 +781,61 @@ export default function AdminModerationQueue() {
                       </a>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#F0F1F4] pt-3">
-                      {comm.status !== "rejected" && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F1F4] pt-3">
+                      {comm.status === "approved" ? (
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() =>
-                            handleModerateCommunity(comm, "rejected")
-                          }
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-white px-3.5 text-[13px] font-medium text-[#C83E4D] hover:bg-[#C83E4D]/[0.06] disabled:opacity-50 cursor-pointer"
+                          onClick={() => handleToggleCommunityFooter(comm)}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[12.5px] font-medium transition-colors duration-150 disabled:opacity-50 cursor-pointer ${
+                            comm.is_footer_featured
+                              ? "bg-[#0B0C0E] text-white hover:bg-[#1E2026]"
+                              : "card-ring bg-white text-[#3F4450] hover:bg-[#FAFAFC] hover:text-[#0B0C0E]"
+                          }`}
                         >
-                          <X size={14} weight="bold" />
-                          <span>Reject</span>
+                          <Star
+                            size={14}
+                            weight={comm.is_footer_featured ? "fill" : "regular"}
+                            className={comm.is_footer_featured ? "text-[#FBBF24]" : ""}
+                          />
+                          <span>
+                            {comm.is_footer_featured
+                              ? "In Footer"
+                              : "Feature in Footer"}
+                          </span>
                         </button>
+                      ) : (
+                        <span />
                       )}
-                      {comm.status !== "approved" && (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            handleModerateCommunity(comm, "approved")
-                          }
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-[13px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
-                        >
-                          <Check size={14} weight="bold" />
-                          <span>{isBusy ? "Updating…" : "Approve & Publish"}</span>
-                        </button>
-                      )}
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {comm.status !== "rejected" && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              handleModerateCommunity(comm, "rejected")
+                            }
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-white px-3.5 text-[13px] font-medium text-[#C83E4D] hover:bg-[#C83E4D]/[0.06] disabled:opacity-50 cursor-pointer"
+                          >
+                            <X size={14} weight="bold" />
+                            <span>Reject</span>
+                          </button>
+                        )}
+                        {comm.status !== "approved" && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              handleModerateCommunity(comm, "approved")
+                            }
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-[13px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
+                          >
+                            <Check size={14} weight="bold" />
+                            <span>{isBusy ? "Updating…" : "Approve & Publish"}</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </article>
                 );

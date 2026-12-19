@@ -68,6 +68,32 @@ export async function fetchCampuses() {
   }));
 }
 
+export async function fetchFooterCommunities() {
+  const supabase = createPublicSupabaseClient();
+  const { data, error } = await supabase
+    .from("communities")
+    .select("id, name, url, campuses ( slug, short )")
+    .eq("status", "approved")
+    .eq("is_footer_featured", true)
+    .order("name", { ascending: true });
+
+  // Graceful empty list if migration 0011 hasn't been executed yet
+  if (error) {
+    if (String(error.message || "").includes("is_footer_featured")) {
+      return [];
+    }
+    throw error;
+  }
+
+  return (data || []).map((c) => ({
+    id: c.id,
+    name: c.name,
+    url: c.url,
+    campusSlug: c.campuses?.slug || "",
+    campusShort: c.campuses?.short || "",
+  }));
+}
+
 export async function fetchLeaderboard(metric = "products") {
   const campuses = await fetchCampuses();
   return [...campuses].sort((a, b) => {

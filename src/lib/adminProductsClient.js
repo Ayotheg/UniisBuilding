@@ -286,6 +286,29 @@ export async function moderateAdminCommunity(id, nextStatus) {
   return { mode: "supabase", community: data.community };
 }
 
+export async function toggleCommunityFooterFeatured(id, isFooterFeatured) {
+  const res = await fetch("/api/admin/communities", {
+    method: "PATCH",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, isFooterFeatured }),
+  });
+
+  if (res.status === 503) {
+    return {
+      mode: "mock",
+      community: { id, is_footer_featured: isFooterFeatured },
+    };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || "Failed to update footer feature");
+  }
+
+  return { mode: "supabase", community: data.community };
+}
+
 export async function fetchAdminBuilders() {
   const res = await fetch("/api/admin/builders", {
     method: "GET",
