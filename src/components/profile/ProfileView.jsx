@@ -333,7 +333,7 @@ export default function ProfileView() {
             setSignOutError("");
             try {
               resetUserProfileCache();
-              await signOutUser("/");
+              await signOutUser("/discover");
             } catch (err) {
               setSignOutError(err?.message || "Could not sign out. Try again.");
             }

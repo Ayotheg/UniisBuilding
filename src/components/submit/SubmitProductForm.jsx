@@ -467,6 +467,49 @@ export default function SubmitProductForm({
     tagline.trim() || "One-line summary of the campus problem you solve";
   const previewBuilderFirst = (profile?.name || "You").split(" ")[0];
 
+  // Strict browse-only gate: guests cannot access the product/community submission form
+  if (hydrated && !authenticated) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
+        <BackButton fallbackHref="/discover" label="Back" />
+
+        <div className="card-ring rounded-3xl bg-white p-6 sm:p-8 text-center space-y-5">
+          <div className="space-y-1.5">
+            <h1 className="font-title text-[22px] sm:text-[25px] font-bold tracking-[-0.025em] text-[#0B0C0E]">
+              Sign in to submit
+            </h1>
+            <p className="mx-auto max-w-sm text-[14px] leading-relaxed text-[#6B7280]">
+              You&apos;re browsing as a guest. Sign in with Google to submit a
+              campus product or community and claim credit on your builder
+              profile.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              signInWithGoogle(
+                submitType === "community" ? "/submit?type=community" : "/submit"
+              )
+            }
+            className="inline-flex h-11 w-full max-w-xs items-center justify-center gap-2.5 rounded-xl bg-[#0B0C0E] px-5 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+          >
+            <span>Continue with Google</span>
+          </button>
+
+          <div>
+            <Link
+              href="/discover"
+              className="text-[13px] font-medium text-[#6B7280] hover:text-[#0B0C0E]"
+            >
+              Keep browsing as guest
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-xl px-4 py-6 sm:px-6 sm:py-10 lg:max-w-5xl lg:px-8">
       {/* Top Back + Title */}

@@ -13,14 +13,14 @@ import {
 
 export default function CampusPromptModal() {
   const pathname = usePathname();
-  const { profile, hydrated } = useUserProfile();
+  const { profile, authenticated, hydrated } = useUserProfile();
   const [open, setOpen] = useState(false);
   const [showCustomInput, setShowCustomInput] = useState(false);
   const [customSchool, setCustomSchool] = useState("");
   const [savedLabel, setSavedLabel] = useState(null);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !authenticated) return;
     // Never prompt if school is already captured or dismissed this session
     if (profile.campusSlug || profile.customCampusRequest) return;
     if (isCampusPromptDismissedThisSession()) return;
