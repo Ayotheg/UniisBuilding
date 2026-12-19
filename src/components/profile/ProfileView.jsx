@@ -28,7 +28,7 @@ import {
   useUserProfile,
   resetUserProfileCache,
 } from "@/lib/userProfileStore";
-import { signOutUser } from "@/lib/authClient";
+import { signInWithGoogle, signOutUser } from "@/lib/authClient";
 import { uploadProductLogo } from "@/lib/submissionsClient";
 
 function ToggleSwitch({ checked, onChange, label }) {
@@ -53,7 +53,7 @@ function ToggleSwitch({ checked, onChange, label }) {
 }
 
 export default function ProfileView() {
-  const { profile, authenticated, updateProfile } = useUserProfile();
+  const { profile, authenticated, hydrated, updateProfile } = useUserProfile();
 
   const [notifPanelOpen, setNotifPanelOpen] = useState(false);
   const [editSheetOpen, setEditSheetOpen] = useState(false);
@@ -62,7 +62,7 @@ export default function ProfileView() {
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const [signedOutBanner, setSignedOutBanner] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
 
@@ -239,6 +239,79 @@ export default function ProfileView() {
     setEditSheetOpen(false);
   };
 
+  if (!hydrated) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-6 sm:px-6 sm:py-10 space-y-5">
+        <div className="flex items-center gap-2.5">
+          <BackButton fallbackHref="/discover" iconOnly ariaLabel="Go back" />
+          <div className="h-7 w-32 animate-pulse rounded-xl bg-[#EFEFF2]" />
+        </div>
+        <div className="card-ring h-20 animate-pulse rounded-2xl bg-white" />
+        <div className="card-ring h-48 animate-pulse rounded-2xl bg-white" />
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
+        <div className="flex items-center gap-2.5">
+          <BackButton fallbackHref="/discover" iconOnly ariaLabel="Go back" />
+          <h1 className="font-title text-[26px] sm:text-[28px] font-bold tracking-[-0.03em] text-[#0B0C0E]">
+            Profile
+          </h1>
+        </div>
+
+        <div className="card-ring rounded-3xl bg-white p-6 sm:p-8 text-center space-y-5">
+          <div className="space-y-1.5">
+            <h2 className="font-title text-[21px] font-bold tracking-[-0.025em] text-[#0B0C0E]">
+              Sign in to UniBuilds
+            </h2>
+            <p className="mx-auto max-w-sm text-[14px] leading-relaxed text-[#6B7280]">
+              You&apos;re browsing as a guest. Sign in with Google to claim your
+              builder profile, submit campus products, and upvote tools.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => signInWithGoogle("/profile")}
+            className="inline-flex h-11 w-full max-w-xs items-center justify-center gap-2.5 rounded-xl bg-[#0B0C0E] px-5 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+              />
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+
+          <div className="pt-1">
+            <Link
+              href="/discover"
+              className="text-[13px] font-medium text-[#6B7280] hover:text-[#0B0C0E]"
+            >
+              Keep browsing as guest
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-xl px-4 py-6 sm:px-6 sm:py-10">
       {/* Header Row: Back + My Profile + Round Sign Out icon */}
@@ -257,13 +330,12 @@ export default function ProfileView() {
         <button
           type="button"
           onClick={async () => {
-            if (!authenticated) {
-              setSignedOutBanner(true);
-              return;
-            }
-            const res = await signOutUser("/");
-            if (!res.signedOut) {
-              setSignedOutBanner(true);
+            setSignOutError("");
+            try {
+              resetUserProfileCache();
+              await signOutUser("/");
+            } catch (err) {
+              setSignOutError(err?.message || "Could not sign out. Try again.");
             }
           }}
           aria-label="Sign out"
@@ -288,13 +360,12 @@ export default function ProfileView() {
         </button>
       </div>
 
-      {/* Preview sign-out toast (until Supabase Auth is wired) */}
-      {signedOutBanner && (
-        <div className="card-ring mb-5 flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-[13.5px] text-[#3F4450]">
-          <span>Sign out will connect to Supabase Auth once wired.</span>
+      {signOutError && (
+        <div className="card-ring mb-5 flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-[13.5px] text-[#9F1239]">
+          <span>{signOutError}</span>
           <button
             type="button"
-            onClick={() => setSignedOutBanner(false)}
+            onClick={() => setSignOutError("")}
             className="text-[#6B7280] hover:text-[#0B0C0E] cursor-pointer"
             aria-label="Dismiss"
           >

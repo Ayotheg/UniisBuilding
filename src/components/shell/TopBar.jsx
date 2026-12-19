@@ -15,6 +15,7 @@ import {
 import SegmentedNav from "@/components/shell/SegmentedNav";
 import Avatar from "@/components/ui/Avatar";
 import { useUserProfile } from "@/lib/userProfileStore";
+import { signInWithGoogle } from "@/lib/authClient";
 
 const DESKTOP_NAV = [
   { key: "discover", href: "/discover", label: "Discover", icon: Compass, iconOnly: true },
@@ -26,7 +27,7 @@ const DESKTOP_NAV = [
 export default function TopBar() {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
-  const { profile } = useUserProfile();
+  const { profile, authenticated, hydrated } = useUserProfile();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 6);
@@ -112,20 +113,35 @@ export default function TopBar() {
             </span>
           </Link>
 
-          <Link
-            href="/profile"
-            aria-label="My Profile"
-            title="My Profile"
-            className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
-          >
-            <Avatar
-              src={profile.avatarUrl}
-              name={profile.name}
-              initials={profile.initials}
-              bg={profile.avatarBg}
-              size="sm"
+          {!hydrated ? (
+            <span
+              aria-hidden="true"
+              className="h-8 w-8 animate-pulse rounded-full bg-[#EFEFF2]"
             />
-          </Link>
+          ) : authenticated ? (
+            <Link
+              href="/profile"
+              aria-label="My Profile"
+              title="My Profile"
+              className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+            >
+              <Avatar
+                src={profile.avatarUrl}
+                name={profile.name}
+                initials={profile.initials}
+                bg={profile.avatarBg}
+                size="sm"
+              />
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => signInWithGoogle(pathname || "/discover")}
+              className="inline-flex h-9 items-center rounded-xl bg-[#0B0C0E] px-3.5 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+            >
+              Sign in
+            </button>
+          )}
         </div>
       </div>
     </header>
