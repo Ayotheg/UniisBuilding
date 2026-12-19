@@ -20,7 +20,7 @@ const DESKTOP_NAV = [
   { key: "discover", href: "/discover", label: "Discover", icon: Compass, iconOnly: true },
   { key: "campuses", href: "/campuses", label: "Campuses", icon: Buildings, iconOnly: true },
   { key: "builders", href: "/builders", label: "Builders", icon: UsersThree, iconOnly: true },
-  { key: "leaderboard", href: "/discover#leaderboard", label: "Leaderboard", icon: Trophy, iconOnly: true },
+  { key: "leaderboard", href: "/leaderboard", label: "Leaderboard", icon: Trophy, iconOnly: true },
 ];
 
 export default function TopBar() {
@@ -37,11 +37,13 @@ export default function TopBar() {
 
   const activeKey = pathname?.startsWith("/profile")
     ? "profile"
-    : pathname?.startsWith("/campus")
-      ? "campuses"
-      : pathname?.startsWith("/builder")
-        ? "builders"
-        : "discover";
+    : pathname?.startsWith("/leaderboard")
+      ? "leaderboard"
+      : pathname?.startsWith("/campus")
+        ? "campuses"
+        : pathname?.startsWith("/builder")
+          ? "builders"
+          : "discover";
 
   return (
     <header

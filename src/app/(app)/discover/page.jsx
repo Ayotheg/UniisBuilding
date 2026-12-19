@@ -89,8 +89,8 @@ export default async function DiscoverPage() {
       {/* 1. Top Stories (capped at latest 5 on home) */}
       <StoriesCarousel stories={stories.slice(0, 5)} />
 
-      {/* 2. Campus Leaderboard (Podium + Table) */}
-      <LeaderboardSection campuses={campuses} />
+      {/* 2. Campus Leaderboard (Top 5 preview on Discover; full list on /leaderboard) */}
+      <LeaderboardSection campuses={campuses} limit={5} />
 
       {/* 3. Top Shipped (App Store–style ranked 3-row paged chart) */}
       <section id="submit" className="scroll-mt-20 space-y-5">

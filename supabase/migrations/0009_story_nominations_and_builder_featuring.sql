@@ -35,8 +35,8 @@ create policy "Editors and admins can manage story nominations"
   on public.story_nominations
   for all
   to authenticated
-  using (public.current_builder_role() in ('editor', 'admin'))
-  with check (public.current_builder_role() in ('editor', 'admin'));
+  using (private.is_editor_or_admin())
+  with check (private.is_editor_or_admin());
 
 -- 2. Allow editors and admins to delete stories cleanly
 drop policy if exists "Editors and admins can delete stories" on public.stories;
@@ -44,7 +44,7 @@ create policy "Editors and admins can delete stories"
   on public.stories
   for delete
   to authenticated
-  using (public.current_builder_role() in ('editor', 'admin'));
+  using (private.is_editor_or_admin());
 
 -- 3. Allow admins to toggle `is_featured` on builders for Homepage "Meet the Builders"
 drop policy if exists "Admins can update builder featured flag" on public.builders;
@@ -52,5 +52,5 @@ create policy "Admins can update builder featured flag"
   on public.builders
   for update
   to authenticated
-  using (public.current_builder_role() = 'admin')
-  with check (public.current_builder_role() = 'admin');
+  using (private.is_admin())
+  with check (private.is_admin());

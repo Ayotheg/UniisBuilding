@@ -6,7 +6,7 @@ const EXPLORE_LINKS = [
   { label: "Discover", href: "/discover" },
   { label: "Campuses", href: "/campuses" },
   { label: "Builders", href: "/builders" },
-  { label: "Stories", href: "/stories" },
+  { label: "Leaderboard", href: "/leaderboard" },
 ];
 
 const CONTRIBUTE_LINKS = [

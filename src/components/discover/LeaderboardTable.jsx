@@ -1,12 +1,24 @@
 import Link from "next/link";
 import { ArrowUpRight } from "@/lib/icons";
 
-export default function LeaderboardTable({ campuses, metric, startRank = 4 }) {
+export default function LeaderboardTable({
+  campuses = [],
+  metric,
+  startRank = 4,
+  showFullLeaderboardLink = false,
+  totalCampuses = 0,
+}) {
   return (
     <div className="card-ring overflow-hidden rounded-2xl bg-white">
       <div className="divide-y divide-[#F0F1F4]">
+        {campuses.length === 0 && !showFullLeaderboardLink && (
+          <div className="px-5 py-8 text-center text-[13.5px] text-[#6B7280]">
+            No universities match your search.
+          </div>
+        )}
+
         {campuses.map((campus, idx) => {
-          const rank = startRank + idx;
+          const rank = campus.displayRank ?? startRank + idx;
           const value =
             metric === "upvotes" ? campus.totalUpvotes : campus.productCount;
           const isUp = campus.trend !== "down";
@@ -53,6 +65,28 @@ export default function LeaderboardTable({ campuses, metric, startRank = 4 }) {
             </Link>
           );
         })}
+
+        {/* On /discover preview: link to full standalone /leaderboard page */}
+        {showFullLeaderboardLink && (
+          <Link
+            href="/leaderboard"
+            className="group flex h-14 items-center justify-between gap-4 bg-[#FAFAFC]/80 px-4 sm:px-5 text-[13.5px] font-medium text-[#0B0C0E] transition-colors duration-150 hover:bg-[#F4F5F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1D4ED8]"
+          >
+            <span>
+              View full leaderboard
+              {totalCampuses > 0 && (
+                <span className="ml-1.5 font-numbers tabular-nums text-[#6B7280]">
+                  ({totalCampuses} campuses)
+                </span>
+              )}
+            </span>
+            <ArrowUpRight
+              size={15}
+              weight="regular"
+              className="text-[#6B7280] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#0B0C0E]"
+            />
+          </Link>
+        )}
 
         {/* Final dashed CTA row */}
         <Link
