@@ -172,11 +172,13 @@ export async function DELETE(request) {
     });
 
     // Block admin self-deletion so /admin cannot be accidentally locked out
-    const { data: builderRow } = await adminClient
+    const { data: builderRow, error: builderFetchErr } = await adminClient
       .from("builders")
       .select("id, role")
       .eq("user_id", user.id)
       .maybeSingle();
+
+    if (builderFetchErr) throw builderFetchErr;
 
     if (builderRow?.role === "admin") {
       return NextResponse.json(
