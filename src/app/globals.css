@@ -42,6 +42,18 @@ body {
   color: var(--ink-primary);
 }
 
+/* Prevent mobile browsers (iOS Safari / mobile WebKit) from auto-zooming on form focus.
+   Browsers trigger zoom whenever an input/textarea/select has font-size < 16px.
+   Unlayered so it safely overrides utility text-sm / text-[13px] on mobile while keeping
+   desktop form typography compact. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  textarea:not(.font-title),
+  select {
+    font-size: 16px;
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
