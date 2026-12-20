@@ -125,9 +125,28 @@ export default async function Footer() {
         </div>
 
         {/* Bottom Meta Row */}
-        <div className="mt-12 flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F1F4] pt-5 font-mono text-[11px] uppercase tracking-[0.05em] text-[#8C93A3]">
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F1F4] pt-5 font-mono text-[11px] uppercase tracking-[0.05em] text-[#8C93A3]">
           <span>© 2026 UniBuilds</span>
-          <span>Built by students</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link
+              href="/privacy"
+              className="transition-colors hover:text-[#0B0C0E]"
+            >
+              Privacy
+            </Link>
+            <Link
+              href="/terms"
+              className="transition-colors hover:text-[#0B0C0E]"
+            >
+              Terms
+            </Link>
+            <Link
+              href="/guidelines"
+              className="transition-colors hover:text-[#0B0C0E]"
+            >
+              Guidelines
+            </Link>
+          </div>
         </div>
       </div>
 
