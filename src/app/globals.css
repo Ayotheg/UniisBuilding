@@ -139,6 +139,7 @@ body {
 @keyframes fillIn {
   to {
     fill-opacity: 1;
+    stroke-opacity: 0;
   }
 }
 
@@ -199,6 +200,7 @@ body {
     .unibuilds-logo-path {
       animation: none !important;
       stroke-dashoffset: 0 !important;
+      stroke-opacity: 0 !important;
       fill-opacity: 1 !important;
       opacity: 1 !important;
     }

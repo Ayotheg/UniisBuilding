@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
 
 const LETTER_PATHS = [
   "M177.539 231.852C180.013 231.852 181.51 233.74 182.031 237.516C182.552 241.292 182.812 245.199 182.812 249.235C182.812 253.271 182.422 256.071 181.641 257.633C177.865 264.925 169.596 273.844 156.836 284.391C144.076 294.808 131.966 300.016 120.508 300.016C113.477 300.016 106.966 297.868 100.977 293.571C94.987 289.404 91.9922 282.048 91.9922 271.501C91.9922 260.954 94.7917 250.602 100.391 240.446C68.099 280.941 42.7734 301.188 24.4141 301.188C17.1224 301.188 11.1979 298.584 6.64062 293.376C2.21354 288.167 0 282.829 0 277.36C0 271.761 0.78125 266.032 2.34375 260.173C3.90625 254.183 5.53385 248.844 7.22656 244.157C9.04948 239.469 11.6536 233.675 15.0391 226.774C18.5547 219.873 21.1589 214.86 22.8516 211.735C24.5443 208.61 27.2135 203.923 30.8594 197.673C34.6354 191.292 39.5182 182.764 45.5078 172.087C51.6276 161.41 56.6406 153.532 60.5469 148.454C64.5833 143.245 68.4896 140.641 72.2656 140.641C76.0417 140.511 79.362 142.008 82.2266 145.133C85.0911 148.258 86.5234 150.798 86.5234 152.751C86.5234 154.704 82.1615 163.493 73.4375 179.118C47.6562 225.732 34.7656 252.881 34.7656 260.563C34.7656 262.516 35.4818 263.493 36.9141 263.493C43.1641 263.493 58.724 249.951 83.5938 222.868C108.464 195.785 122.852 178.467 126.758 170.915C130.664 163.232 134.44 156.787 138.086 151.579C141.862 146.37 144.661 143.18 146.484 142.008C152.083 138.363 159.31 136.41 168.164 136.149C169.596 136.149 170.703 136.214 171.484 136.344C172.266 136.475 173.177 137.581 174.219 139.665C175.26 141.748 175.781 143.376 175.781 144.548C174.609 148.193 169.401 157.894 160.156 173.649C151.042 189.404 145.964 198.324 144.922 200.407C129.557 232.178 121.875 252.881 121.875 262.516C121.875 267.985 123.958 270.719 128.125 270.719C135.677 269.678 144.792 263.623 155.469 252.555C159.375 248.519 163.216 244.417 166.992 240.251C170.898 236.084 173.307 233.675 174.219 233.024C175.13 232.243 176.237 231.852 177.539 231.852Z",
@@ -16,45 +15,32 @@ const LETTER_PATHS = [
 ];
 
 export default function UniBuildsLogo({
-  className = "h-6 w-auto",
+  className = "block h-6 w-auto",
   animate = true,
   animateOnView = false,
+  play = true,
   replayKey = 0,
   ariaHidden = false,
 }) {
-  const pathname = usePathname();
   const svgRef = useRef(null);
-  const pathRefs = useRef([]);
-  const [lengths, setLengths] = useState([]);
-  const [viewRun, setViewRun] = useState(0);
+  const [inView, setInView] = useState(!animateOnView);
 
-  // Measure path lengths once on mount (or when re-keyed)
+  // Trigger animation cleanly once when scrolled into viewport (e.g. Footer)
   useEffect(() => {
-    if (!animate) return;
-    const measured = pathRefs.current.map((el) =>
-      el ? Math.ceil(el.getTotalLength()) : 0
-    );
-    setLengths(measured);
-  }, [animate, replayKey, viewRun]);
-
-  // Trigger animation when scrolled into viewport (e.g. Footer wordmark)
-  useEffect(() => {
-    if (!animate || !animateOnView) return;
+    if (!animate || !animateOnView || inView) return;
     const el = svgRef.current;
     if (!el) return;
 
     if (typeof IntersectionObserver === "undefined") {
-      setViewRun((n) => n + 1);
+      setInView(true);
       return;
     }
 
-    let triggered = false;
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting && !triggered) {
-            triggered = true;
-            setViewRun((n) => n + 1);
+          if (entry.isIntersecting) {
+            setInView(true);
             observer.disconnect();
             break;
           }
@@ -65,10 +51,9 @@ export default function UniBuildsLogo({
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [animate, animateOnView, pathname]);
+  }, [animate, animateOnView, inView]);
 
-  const shouldPlay = animate && (!animateOnView || viewRun > 0);
-  const animInstanceKey = `${replayKey}-${viewRun}`;
+  const shouldPlay = animate && play && (!animateOnView || inView);
 
   return (
     <svg
@@ -76,27 +61,31 @@ export default function UniBuildsLogo({
       viewBox="-8 -8 1239 318"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`block shrink-0 ${className}`}
+      className={`shrink-0 ${className}`}
       role={ariaHidden ? undefined : "img"}
       aria-label={ariaHidden ? undefined : "UniBuilds"}
       aria-hidden={ariaHidden || undefined}
     >
       {LETTER_PATHS.map((d, index) => {
         if (!animate) {
-          return <path key={index} d={d} fill="currentColor" />;
+          return (
+            <path
+              key={index}
+              d={d}
+              fill="currentColor"
+              style={play ? undefined : { opacity: 0 }}
+            />
+          );
         }
 
-        const len = lengths[index] || 0;
         const staggerSec = Number((index * 0.08).toFixed(2));
         const fillDelaySec = Number((0.75 + staggerSec * 0.45).toFixed(2));
 
         return (
           <path
-            key={`${animInstanceKey}-${index}`}
-            ref={(el) => {
-              pathRefs.current[index] = el;
-            }}
+            key={`${replayKey}-${inView ? 1 : 0}-${play ? 1 : 0}-${index}`}
             d={d}
+            pathLength={100}
             stroke="currentColor"
             strokeWidth="6"
             strokeLinecap="round"
@@ -104,10 +93,10 @@ export default function UniBuildsLogo({
             fill="currentColor"
             className="unibuilds-logo-path"
             style={
-              shouldPlay && len
+              shouldPlay
                 ? {
-                    strokeDasharray: len,
-                    strokeDashoffset: len,
+                    strokeDasharray: 100,
+                    strokeDashoffset: 100,
                     fillOpacity: 0,
                     animation: `writeOn 0.9s cubic-bezier(0.65, 0, 0.35, 1) ${staggerSec}s forwards, fillIn 0.38s ease-out ${fillDelaySec}s forwards`,
                   }

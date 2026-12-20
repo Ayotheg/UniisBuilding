@@ -32,7 +32,7 @@ export default async function Footer() {
               className="inline-flex items-center text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg"
             >
               <UniBuildsLogo
-                className="h-6 w-auto"
+                className="block h-6 w-auto"
                 animate
                 animateOnView
                 ariaHidden

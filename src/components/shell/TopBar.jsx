@@ -69,10 +69,15 @@ export default function TopBar() {
         <Link
           href="/discover"
           aria-label="UniBuilds home"
+          onClick={() => {
+            if (pathname === "/discover") {
+              setDiscoverVisits((n) => n + 1);
+            }
+          }}
           className="inline-flex items-center text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg"
         >
           <UniBuildsLogo
-            className="h-6 md:h-7 w-auto"
+            className="block h-6 md:h-7 w-auto"
             animate
             replayKey={discoverVisits}
             ariaHidden

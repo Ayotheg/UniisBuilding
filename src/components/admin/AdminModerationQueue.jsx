@@ -524,7 +524,7 @@ export default function AdminModerationQueue() {
             >
               <ArrowLeft size={18} weight="regular" />
             </Link>
-            <UniBuildsLogo className="h-5 w-auto text-[#0B0C0E]" animate={false} />
+            <UniBuildsLogo className="block h-5 w-auto text-[#0B0C0E]" animate={false} />
             <span className="rounded-full bg-[#0B0C0E] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-white">
               Admin
             </span>
