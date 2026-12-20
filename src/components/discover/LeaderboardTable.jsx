@@ -21,7 +21,7 @@ export default function LeaderboardTable({
           const rank = campus.displayRank ?? startRank + idx;
           const value =
             metric === "upvotes" ? campus.totalUpvotes : campus.productCount;
-          const isUp = campus.trend !== "down";
+          const trend = campus.trend || "flat";
 
           return (
             <Link
@@ -48,11 +48,15 @@ export default function LeaderboardTable({
                 <span className="inline-flex items-center gap-1.5 font-numbers tabular-nums text-[14px] font-semibold text-[#0B0C0E]">
                   <span
                     className={`text-[10px] ${
-                      isUp ? "text-[#059669]" : "text-[#C83E4D]"
+                      trend === "up"
+                        ? "text-[#059669]"
+                        : trend === "down"
+                          ? "text-[#C83E4D]"
+                          : "text-[#9CA3AF]"
                     }`}
                     aria-hidden="true"
                   >
-                    {isUp ? "▲" : "▼"}
+                    {trend === "up" ? "▲" : trend === "down" ? "▼" : "—"}
                   </span>
                   <span>{value}</span>
                 </span>

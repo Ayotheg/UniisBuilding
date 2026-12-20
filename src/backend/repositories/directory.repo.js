@@ -59,7 +59,7 @@ export async function fetchCampuses() {
     state: c.state,
     tagline: c.tagline || "",
     color: c.color || "#0B0C0E",
-    trend: c.trend || "up",
+    trend: "flat",
     landmarks: c.landmarks || [],
     communities: communitiesByCampus.get(c.id) || [],
     productCount: c.product_count ?? 0,
@@ -95,20 +95,93 @@ export async function fetchFooterCommunities() {
 }
 
 export async function fetchLeaderboard(metric = "products") {
-  const campuses = await fetchCampuses();
-  return [...campuses].sort((a, b) => {
+  const supabase = createPublicSupabaseClient();
+  const cutoffIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  const [campuses, recentProductsRes, recentUpvotesRes] = await Promise.all([
+    fetchCampuses(),
+    supabase
+      .from("products")
+      .select("campus_id")
+      .eq("status", "approved")
+      .gte("created_at", cutoffIso),
+    supabase
+      .from("upvotes")
+      .select("products!inner(campus_id, status)")
+      .eq("products.status", "approved")
+      .gte("created_at", cutoffIso),
+  ]);
+
+  const recentProductsByCampus = new Map();
+  if (!recentProductsRes.error) {
+    for (const row of recentProductsRes.data || []) {
+      if (!row.campus_id) continue;
+      recentProductsByCampus.set(
+        row.campus_id,
+        (recentProductsByCampus.get(row.campus_id) || 0) + 1
+      );
+    }
+  }
+
+  const recentUpvotesByCampus = new Map();
+  if (!recentUpvotesRes.error) {
+    for (const row of recentUpvotesRes.data || []) {
+      const cid = row.products?.campus_id;
+      if (!cid) continue;
+      recentUpvotesByCampus.set(cid, (recentUpvotesByCampus.get(cid) || 0) + 1);
+    }
+  }
+
+  const compare = (a, b, prodKey, upKey) => {
     if (metric === "upvotes") {
       return (
-        b.totalUpvotes - a.totalUpvotes ||
-        b.productCount - a.productCount ||
+        b[upKey] - a[upKey] ||
+        b[prodKey] - a[prodKey] ||
         (a.slug || "").localeCompare(b.slug || "")
       );
     }
     return (
-      b.productCount - a.productCount ||
-      b.totalUpvotes - a.totalUpvotes ||
+      b[prodKey] - a[prodKey] ||
+      b[upKey] - a[upKey] ||
       (a.slug || "").localeCompare(b.slug || "")
     );
+  };
+
+  const enriched = campuses.map((c) => ({
+    ...c,
+    prevProductCount: Math.max(
+      0,
+      (c.productCount ?? 0) - (recentProductsByCampus.get(c.id) || 0)
+    ),
+    prevTotalUpvotes: Math.max(
+      0,
+      (c.totalUpvotes ?? 0) - (recentUpvotesByCampus.get(c.id) || 0)
+    ),
+  }));
+
+  const currentSorted = [...enriched].sort((a, b) =>
+    compare(a, b, "productCount", "totalUpvotes")
+  );
+  const previousSorted = [...enriched].sort((a, b) =>
+    compare(a, b, "prevProductCount", "prevTotalUpvotes")
+  );
+
+  const prevRankById = new Map(
+    previousSorted.map((c, idx) => [c.id, idx + 1])
+  );
+
+  return currentSorted.map((c, idx) => {
+    const currentRank = idx + 1;
+    const prevRank = prevRankById.get(c.id) ?? currentRank;
+    const rankDelta = prevRank - currentRank;
+    const trend =
+      rankDelta > 0 ? "up" : rankDelta < 0 ? "down" : "flat";
+
+    return {
+      ...c,
+      trend,
+      rankDelta,
+    };
   });
 }
 

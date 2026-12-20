@@ -10,7 +10,7 @@ export default function LeaderboardPodium({ campuses, metric }) {
         const value =
           metric === "upvotes" ? campus.totalUpvotes : campus.productCount;
         const unit = metric === "upvotes" ? "upvotes" : "products";
-        const isUp = campus.trend !== "down";
+        const trend = campus.trend || "flat";
 
         return (
           <Link
@@ -67,17 +67,28 @@ export default function LeaderboardPodium({ campuses, metric }) {
                   {unit}
                 </span>
                 <span
+                  title={
+                    trend === "up"
+                      ? "Moved up this week"
+                      : trend === "down"
+                        ? "Moved down this week"
+                        : "Unchanged this week"
+                  }
                   className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-numbers text-[11px] font-semibold ${
-                    isUp
+                    trend === "up"
                       ? isLeader
                         ? "bg-[#059669]/20 text-[#34D399]"
                         : "bg-[#059669]/10 text-[#059669]"
-                      : isLeader
-                        ? "bg-[#C83E4D]/20 text-[#FDA4AF]"
-                        : "bg-[#C83E4D]/10 text-[#C83E4D]"
+                      : trend === "down"
+                        ? isLeader
+                          ? "bg-[#C83E4D]/20 text-[#FDA4AF]"
+                          : "bg-[#C83E4D]/10 text-[#C83E4D]"
+                        : isLeader
+                          ? "bg-white/10 text-white/55"
+                          : "bg-[#EFEFF2] text-[#8C93A3]"
                   }`}
                 >
-                  {isUp ? "▲" : "▼"}
+                  {trend === "up" ? "▲" : trend === "down" ? "▼" : "—"}
                 </span>
               </div>
 
