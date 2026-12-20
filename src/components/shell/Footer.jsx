@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "@/lib/icons";
 import FitGlyph from "@/components/glyph/FitGlyph";
+import UniBuildsLogo from "@/components/ui/UniBuildsLogo";
 import { getFooterCommunities } from "@/lib/queries";
 
 const EXPLORE_LINKS = [
@@ -27,9 +28,15 @@ export default async function Footer() {
           <div className="space-y-4 lg:col-span-5">
             <Link
               href="/discover"
-              className="inline-block font-title text-[20px] font-bold tracking-[-0.025em] text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg"
+              aria-label="UniBuilds home"
+              className="inline-flex items-center text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg"
             >
-              UniBuilds.
+              <UniBuildsLogo
+                className="h-6 w-auto"
+                animate
+                animateOnView
+                ariaHidden
+              />
             </Link>
             <p className="max-w-xs text-[14px] leading-relaxed text-[#6B7280]">
               Discover what students are shipping across campuses.

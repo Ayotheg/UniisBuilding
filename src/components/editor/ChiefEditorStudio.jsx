@@ -24,6 +24,7 @@ import {
 import TiptapStoryEditor, {
   computeReadTime,
 } from "@/components/editor/TiptapStoryEditor";
+import UniBuildsLogo from "@/components/ui/UniBuildsLogo";
 import {
   fetchEditorStories,
   saveEditorStory,
@@ -381,9 +382,10 @@ export default function ChiefEditorStudio({
               <ArrowLeft size={18} weight="regular" />
             </Link>
 
-            <span className="hidden sm:inline font-title text-[16px] font-bold tracking-[-0.02em] text-[#0B0C0E]">
-              UniBuilds.
-            </span>
+            <UniBuildsLogo
+              className="hidden sm:block h-5 w-auto text-[#0B0C0E]"
+              animate={false}
+            />
 
             <span className="hidden sm:inline-flex rounded-full bg-[#EFEFF2] px-2.5 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#525866]">
               Editorial Studio

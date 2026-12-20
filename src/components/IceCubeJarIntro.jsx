@@ -3,6 +3,7 @@
 import { useEffect, useRef, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CUBE_LOGOS } from "@/data/cubeLogos";
+import UniBuildsLogo from "@/components/ui/UniBuildsLogo";
 
 function FallbackSymbol({ symbol, color }) {
   const props = {
@@ -789,10 +790,11 @@ export default function IceCubeJarIntro({
           className="glass-jar-noise pointer-events-none absolute inset-0 z-10"
         />
 
-        {/* Top-left UniBuilds. wordmark promoted to h1 */}
+        {/* Top-left UniBuilds wordmark promoted to h1 */}
         <header className="pointer-events-none select-none absolute top-5 left-5 sm:top-7 sm:left-8 z-30">
-          <h1 className="font-[family-name:var(--font-satoshi)] text-[18px] sm:text-[20px] font-bold tracking-[-0.025em] text-[#0B0C0E]">
-            UniBuilds.
+          <h1 className="text-[#0B0C0E]">
+            <span className="sr-only">UniBuilds</span>
+            <UniBuildsLogo className="h-7 sm:h-8 w-auto" animate ariaHidden />
           </h1>
         </header>
 

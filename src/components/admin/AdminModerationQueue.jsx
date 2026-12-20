@@ -20,6 +20,7 @@ import {
 import SegmentedNav from "@/components/shell/SegmentedNav";
 import LogoTile from "@/components/ui/LogoTile";
 import Avatar from "@/components/ui/Avatar";
+import UniBuildsLogo from "@/components/ui/UniBuildsLogo";
 import {
   fetchAdminProducts,
   moderateAdminProduct,
@@ -523,9 +524,7 @@ export default function AdminModerationQueue() {
             >
               <ArrowLeft size={18} weight="regular" />
             </Link>
-            <span className="font-title text-[17px] font-bold tracking-[-0.02em] text-[#0B0C0E]">
-              UniBuilds.
-            </span>
+            <UniBuildsLogo className="h-5 w-auto text-[#0B0C0E]" animate={false} />
             <span className="rounded-full bg-[#0B0C0E] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-white">
               Admin
             </span>

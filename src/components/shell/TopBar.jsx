@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -14,6 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import SegmentedNav from "@/components/shell/SegmentedNav";
 import Avatar from "@/components/ui/Avatar";
+import UniBuildsLogo from "@/components/ui/UniBuildsLogo";
 import { useUserProfile } from "@/lib/userProfileStore";
 import { signInWithGoogle } from "@/lib/authClient";
 
@@ -27,7 +28,17 @@ const DESKTOP_NAV = [
 export default function TopBar() {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
+  const [discoverVisits, setDiscoverVisits] = useState(1);
+  const prevPathRef = useRef(pathname);
   const { profile, authenticated, hydrated } = useUserProfile();
+
+  // Replay the wordmark write-on animation every time the user enters /discover
+  useEffect(() => {
+    if (pathname === "/discover" && prevPathRef.current !== "/discover") {
+      setDiscoverVisits((n) => n + 1);
+    }
+    prevPathRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 6);
@@ -57,9 +68,15 @@ export default function TopBar() {
         {/* Left: Wordmark */}
         <Link
           href="/discover"
-          className="font-title text-[18px] md:text-[20px] font-bold tracking-[-0.025em] text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg"
+          aria-label="UniBuilds home"
+          className="inline-flex items-center text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg"
         >
-          UniBuilds.
+          <UniBuildsLogo
+            className="h-6 md:h-7 w-auto"
+            animate
+            replayKey={discoverVisits}
+            ariaHidden
+          />
         </Link>
 
         {/* Center: Desktop Icon-Only Segmented Pill Nav */}

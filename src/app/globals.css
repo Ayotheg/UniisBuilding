@@ -130,6 +130,18 @@ body {
   }
 }
 
+@keyframes writeOn {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fillIn {
+  to {
+    fill-opacity: 1;
+  }
+}
+
 @layer components {
   /* ==========================================================================
      Shared Surface & Utility Primitives
@@ -182,6 +194,13 @@ body {
     .ring-progress,
     .animate-count-pop {
       animation: none;
+    }
+
+    .unibuilds-logo-path {
+      animation: none !important;
+      stroke-dashoffset: 0 !important;
+      fill-opacity: 1 !important;
+      opacity: 1 !important;
     }
   }
 
