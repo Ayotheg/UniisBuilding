@@ -396,7 +396,7 @@ export default function ProfileView() {
                   {profile.name}
                 </p>
                 {activeCampus || profile.customCampusRequest ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EFEFF2] px-2 py-0.5 text-[11px] font-medium text-[#3F4450]">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#EFEFF2] px-2 py-0.5 text-[11px] font-medium text-[#3F4450]">
                     <span
                       className="h-1.5 w-1.5 rounded-full"
                       style={{
@@ -406,7 +406,7 @@ export default function ProfileView() {
                     {campusDisplayShort}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center rounded-full bg-[#1D4ED8]/10 px-2 py-0.5 text-[11px] font-medium text-[#1D4ED8]">
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-[#1D4ED8]/10 px-2 py-0.5 text-[11px] font-medium text-[#1D4ED8]">
                     + Add campus
                   </span>
                 )}
@@ -496,13 +496,13 @@ export default function ProfileView() {
                   My Campus
                 </span>
               </span>
-              <span className="flex items-center gap-2 text-[13px] text-[#6B7280]">
+              <span className="flex min-w-0 items-center gap-2 text-[13px] text-[#6B7280]">
                 <span
-                  className={
+                  className={`truncate ${
                     !activeCampus && !profile.customCampusRequest
                       ? "font-medium text-[#1D4ED8]"
                       : ""
-                  }
+                  }`}
                 >
                   {activeCampus || profile.customCampusRequest
                     ? campusDisplayShort
@@ -511,7 +511,7 @@ export default function ProfileView() {
                 <CaretRight
                   size={16}
                   weight="regular"
-                  className="text-[#9CA3AF] transition-transform duration-150 group-hover:translate-x-0.5"
+                  className="shrink-0 text-[#9CA3AF] transition-transform duration-150 group-hover:translate-x-0.5"
                 />
               </span>
             </button>
@@ -792,7 +792,7 @@ export default function ProfileView() {
           onClick={() => setEditSheetOpen(false)}
         >
           <div
-            className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 shadow-xl sm:rounded-3xl"
+            className="max-h-[88dvh] w-full max-w-md overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl bg-white p-5 sm:p-6 shadow-xl sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-5 flex items-center justify-between">
@@ -873,7 +873,7 @@ export default function ProfileView() {
                   type="text"
                   value={draftName}
                   onChange={(e) => setDraftName(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[14px] text-[#0B0C0E] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+                  className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[14px] text-[#0B0C0E] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
                 />
               </label>
 
@@ -881,8 +881,8 @@ export default function ProfileView() {
                 <span className="text-[12.5px] font-medium text-[#525866]">
                   Builder handle
                 </span>
-                <div className="flex h-10 items-center rounded-xl border border-[#E2E4E9] bg-white px-3 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/15">
-                  <span className="font-mono text-[13px] text-[#8C93A3]">@</span>
+                <div className="flex h-10 w-full min-w-0 items-center rounded-xl border border-[#E2E4E9] bg-white px-3 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/15">
+                  <span className="shrink-0 font-mono text-[13px] text-[#8C93A3]">@</span>
                   <input
                     type="text"
                     value={draftHandle}
@@ -891,7 +891,7 @@ export default function ProfileView() {
                         e.target.value.replace(/\s+/g, "").toLowerCase()
                       )
                     }
-                    className="w-full bg-transparent pl-1 text-[14px] text-[#0B0C0E] focus:outline-none"
+                    className="min-w-0 flex-1 bg-transparent pl-1 text-[14px] text-[#0B0C0E] focus:outline-none"
                   />
                 </div>
               </label>
@@ -903,7 +903,7 @@ export default function ProfileView() {
                 <select
                   value={draftCampusSlug}
                   onChange={(e) => setDraftCampusSlug(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[14px] text-[#0B0C0E] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+                  className="h-10 w-full min-w-0 max-w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[14px] text-[#0B0C0E] focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
                 >
                   <option value="">Select your university...</option>
                   {CAMPUSES.map((c) => (
@@ -928,8 +928,8 @@ export default function ProfileView() {
                 />
               </label>
 
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
-                <label className="block space-y-1">
+              <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
+                <label className="block min-w-0 space-y-1">
                   <span className="text-[12px] font-medium text-[#525866]">
                     X / Twitter
                   </span>
@@ -938,11 +938,11 @@ export default function ProfileView() {
                     placeholder="@handle"
                     value={draftXHandle}
                     onChange={(e) => setDraftXHandle(e.target.value)}
-                    className="h-9 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
+                    className="h-9 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
                   />
                 </label>
 
-                <label className="block space-y-1">
+                <label className="block min-w-0 space-y-1">
                   <span className="text-[12px] font-medium text-[#525866]">
                     GitHub
                   </span>
@@ -951,11 +951,11 @@ export default function ProfileView() {
                     placeholder="username"
                     value={draftGithubHandle}
                     onChange={(e) => setDraftGithubHandle(e.target.value)}
-                    className="h-9 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
+                    className="h-9 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
                   />
                 </label>
 
-                <label className="block space-y-1">
+                <label className="block min-w-0 space-y-1">
                   <span className="text-[12px] font-medium text-[#525866]">
                     LinkedIn
                   </span>
@@ -964,11 +964,11 @@ export default function ProfileView() {
                     placeholder="in/username"
                     value={draftLinkedinUrl}
                     onChange={(e) => setDraftLinkedinUrl(e.target.value)}
-                    className="h-9 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
+                    className="h-9 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
                   />
                 </label>
 
-                <label className="block space-y-1">
+                <label className="block min-w-0 space-y-1">
                   <span className="text-[12px] font-medium text-[#525866]">
                     Website
                   </span>
@@ -977,7 +977,7 @@ export default function ProfileView() {
                     placeholder="https://..."
                     value={draftWebsiteUrl}
                     onChange={(e) => setDraftWebsiteUrl(e.target.value)}
-                    className="h-9 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
+                    className="h-9 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#1D4ED8] focus:outline-none"
                   />
                 </label>
               </div>
@@ -1005,7 +1005,7 @@ export default function ProfileView() {
           onClick={() => setNominateOpen(false)}
         >
           <div
-            className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 shadow-xl sm:rounded-3xl"
+            className="max-h-[88dvh] w-full max-w-md overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl bg-white p-5 sm:p-6 shadow-xl sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
@@ -1140,7 +1140,7 @@ export default function ProfileView() {
           onClick={() => !deletingAccount && setDeleteModalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-xl sm:rounded-3xl space-y-4"
+            className="max-h-[88dvh] w-full max-w-md overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl bg-white p-5 sm:p-6 shadow-xl sm:rounded-3xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

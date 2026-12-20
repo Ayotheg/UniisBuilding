@@ -194,28 +194,30 @@ export default function StoriesCarousel({ stories = [] }) {
                 “{active.quote}”
               </blockquote>
 
-              <div className="flex items-center gap-1.5 text-[12px] text-white/60">
-                <span className="font-medium text-white/95">
+              <div className="flex min-w-0 items-center gap-1.5 overflow-hidden text-[12px] text-white/60">
+                <span className="truncate font-medium text-white/95">
                   {active.author}
                 </span>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" className="shrink-0">·</span>
                 <Link
                   href={`/campus/${active.campusSlug}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="pointer-events-auto relative z-30 hover:text-white hover:underline transition-colors duration-150"
+                  className="pointer-events-auto relative z-30 shrink-0 hover:text-white hover:underline transition-colors duration-150"
                 >
                   {active.campusShort}
                 </Link>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono text-[11px] text-white/65 underline decoration-white/25 underline-offset-4 group-hover/story:text-white">
+                <span aria-hidden="true" className="shrink-0">·</span>
+                <span className="shrink-0 font-mono text-[11px] text-white/65 underline decoration-white/25 underline-offset-4 group-hover/story:text-white">
                   {active.readTime}
                 </span>
-                <span aria-hidden="true">·</span>
-                <StoryViewCounter
-                  slug={active.slug}
-                  initialViews={active.views ?? 0}
-                  tone="dark-card"
-                />
+                <span aria-hidden="true" className="shrink-0">·</span>
+                <span className="shrink-0">
+                  <StoryViewCounter
+                    slug={active.slug}
+                    initialViews={active.views ?? 0}
+                    tone="dark-card"
+                  />
+                </span>
               </div>
             </div>
 

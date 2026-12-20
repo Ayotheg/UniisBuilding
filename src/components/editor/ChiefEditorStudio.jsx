@@ -390,10 +390,11 @@ export default function ChiefEditorStudio({
             <button
               type="button"
               onClick={() => setMobileStoriesDrawerOpen(true)}
-              className="card-ring inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-2.5 text-[12.5px] font-medium text-[#0B0C0E] lg:hidden cursor-pointer"
+              aria-label={`Stories (${stories.length})`}
+              className="card-ring inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-white px-2 sm:px-2.5 text-[12.5px] font-medium text-[#0B0C0E] lg:hidden cursor-pointer"
             >
               <Article size={15} weight="duotone" className="text-[#525866]" />
-              <span>Stories</span>
+              <span className="hidden sm:inline">Stories</span>
               <span className="rounded-full bg-[#EFEFF2] px-1.5 py-0.2 font-numbers tabular-nums text-[11px] font-semibold text-[#525866]">
                 {stories.length}
               </span>
@@ -471,7 +472,7 @@ export default function ChiefEditorStudio({
               type="button"
               disabled={Boolean(savingAction)}
               onClick={() => handleSave("published")}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-3.5 sm:px-4 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] disabled:opacity-50 cursor-pointer"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-2.5 sm:px-4 text-[12.5px] sm:text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] disabled:opacity-50 cursor-pointer"
             >
               <PaperPlaneTilt size={14} weight="fill" />
               <span>
@@ -841,7 +842,7 @@ export default function ChiefEditorStudio({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[75vh] overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl"
+            className="w-full max-w-lg max-h-[75dvh] overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl"
           >
             <div className="mb-4 flex items-center justify-between">
               <div>
@@ -974,7 +975,7 @@ export default function ChiefEditorStudio({
             style={{
               paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)",
             }}
-            className="w-full max-w-lg max-h-[60vh] overflow-y-auto rounded-t-3xl bg-white px-4 pt-3.5 shadow-2xl"
+            className="w-full max-w-lg max-h-[60dvh] overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl bg-white px-4 pt-3.5 shadow-2xl"
           >
             <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-[#E2E4E9]" />
             <div className="mb-3 flex items-center justify-between px-1">

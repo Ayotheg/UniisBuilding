@@ -107,7 +107,7 @@ export default function ProductOwnerActions({
           onClick={() => !deleting && setModalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-xl sm:rounded-3xl space-y-4"
+            className="max-h-[88dvh] w-full max-w-md overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl bg-white p-5 sm:p-6 shadow-xl sm:rounded-3xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

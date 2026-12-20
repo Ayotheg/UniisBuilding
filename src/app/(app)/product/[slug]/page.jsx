@@ -134,7 +134,7 @@ export default async function ProductDetailPage({ params }) {
               <p className="text-[15px] leading-snug text-[#3F4450]">
                 {product.tagline}
               </p>
-              <p className="font-mono text-[11.5px] text-[#8C93A3]">
+              <p className="truncate font-mono text-[11.5px] text-[#8C93A3]">
                 {cleanHost}
               </p>
             </div>
@@ -191,7 +191,7 @@ export default async function ProductDetailPage({ params }) {
             About {product.name}
           </h2>
           {product.description ? (
-            <div className="space-y-3 text-[15px] leading-relaxed text-[#3F4450] whitespace-pre-line">
+            <div className="space-y-3 break-words text-[15px] leading-relaxed text-[#3F4450] whitespace-pre-line">
               {product.description}
             </div>
           ) : (

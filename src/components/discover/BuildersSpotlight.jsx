@@ -183,7 +183,7 @@ export default function BuildersSpotlight({ builders = [] }) {
         ref={railRef}
         role="tablist"
         aria-label="Featured campus builders"
-        className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:justify-start lg:px-0"
+        className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:justify-start lg:px-0"
       >
         {orderedBuilders.map((builder) => {
           const isSelected = builder.handle === selected.handle;

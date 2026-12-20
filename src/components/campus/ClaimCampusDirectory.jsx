@@ -315,7 +315,7 @@ export default function ClaimCampusDirectory({ liveCampuses = [] }) {
                 placeholder="Full institution name"
                 value={manualName}
                 onChange={(e) => setManualName(e.target.value)}
-                className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] sm:col-span-2 focus:border-[#0B0C0E] focus:outline-none"
+                className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] sm:col-span-2 focus:border-[#0B0C0E] focus:outline-none"
               />
               <input
                 type="text"
@@ -324,7 +324,7 @@ export default function ClaimCampusDirectory({ liveCampuses = [] }) {
                 placeholder="Acronym (e.g. FUTA)"
                 value={manualShort}
                 onChange={(e) => setManualShort(e.target.value.toUpperCase())}
-                className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] font-semibold uppercase text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] font-semibold uppercase text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
               />
             </div>
 
@@ -334,14 +334,14 @@ export default function ClaimCampusDirectory({ liveCampuses = [] }) {
                 placeholder="City (optional)"
                 value={manualCity}
                 onChange={(e) => setManualCity(e.target.value)}
-                className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
               />
               <input
                 type="text"
                 placeholder="State (optional)"
                 value={manualState}
                 onChange={(e) => setManualState(e.target.value)}
-                className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
               />
             </div>
 

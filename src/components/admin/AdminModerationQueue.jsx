@@ -700,7 +700,7 @@ export default function AdminModerationQueue() {
                   placeholder="Full name (e.g. Babcock University)"
                   value={campusName}
                   onChange={(e) => setCampusName(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] sm:col-span-2 focus:border-[#0B0C0E] focus:outline-none"
+                  className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] sm:col-span-2 focus:border-[#0B0C0E] focus:outline-none"
                 />
                 <input
                   type="text"
@@ -709,7 +709,7 @@ export default function AdminModerationQueue() {
                   placeholder="Short (e.g. BU)"
                   value={campusShort}
                   onChange={(e) => setCampusShort(e.target.value.toUpperCase())}
-                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] font-semibold uppercase text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] font-semibold uppercase text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
                 />
               </div>
 
@@ -719,21 +719,21 @@ export default function AdminModerationQueue() {
                   placeholder="City (e.g. Ilishan-Remo)"
                   value={campusCity}
                   onChange={(e) => setCampusCity(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
                 />
                 <input
                   type="text"
                   placeholder="State (e.g. Ogun)"
                   value={campusState}
                   onChange={(e) => setCampusState(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
                 />
                 <input
                   type="text"
                   placeholder="Motto / tagline (optional)"
                   value={campusTagline}
                   onChange={(e) => setCampusTagline(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
                 />
               </div>
 
@@ -877,7 +877,7 @@ export default function AdminModerationQueue() {
                           onChange={(e) =>
                             setEditingLandmarksValue(e.target.value)
                           }
-                          className="h-9 flex-1 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                          className="h-9 w-full min-w-0 flex-1 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
                         />
                         <button
                           type="button"
@@ -940,12 +940,12 @@ export default function AdminModerationQueue() {
                             {comm.status}
                           </span>
                         </div>
-                        <p className="text-[12.5px] text-[#6B7280]">
-                          <strong className="font-semibold text-[#3F4450]">
+                        <p className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#6B7280]">
+                          <strong className="shrink-0 font-semibold text-[#3F4450]">
                             {comm.campuses?.short || "CAMPUS"}
-                          </strong>{" "}
-                          ·{" "}
-                          <span className="truncate font-mono text-[11.5px] text-[#8C93A3]">
+                          </strong>
+                          <span className="shrink-0">·</span>
+                          <span className="min-w-0 truncate font-mono text-[11.5px] text-[#8C93A3]">
                             {comm.url}
                           </span>
                         </p>

@@ -929,8 +929,8 @@ export default function SubmitProductForm({
                 </label>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block space-y-1">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block min-w-0 space-y-1">
                   <span className="text-[12px] font-medium text-[#525866]">
                     City (optional)
                   </span>
@@ -939,11 +939,11 @@ export default function SubmitProductForm({
                     placeholder="e.g. Ilishan-Remo"
                     value={newCampusCity}
                     onChange={(e) => setNewCampusCity(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                    className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
                   />
                 </label>
 
-                <label className="block space-y-1">
+                <label className="block min-w-0 space-y-1">
                   <span className="text-[12px] font-medium text-[#525866]">
                     State (optional)
                   </span>
@@ -952,7 +952,7 @@ export default function SubmitProductForm({
                     placeholder="e.g. Ogun"
                     value={newCampusState}
                     onChange={(e) => setNewCampusState(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                    className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
                   />
                 </label>
               </div>

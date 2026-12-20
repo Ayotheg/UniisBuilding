@@ -32,7 +32,7 @@ export default function BuildersDirectory({ builders = [], campuses = [] }) {
     <div className="space-y-6">
       {/* Clean Search + Campus Filter Bar */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <MagnifyingGlass
             size={16}
             weight="regular"
@@ -43,7 +43,7 @@ export default function BuildersDirectory({ builders = [], campuses = [] }) {
             placeholder="Search builders by name, @username, or product…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="card-ring h-10 w-full rounded-xl bg-white pr-3.5 pl-10 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+            className="card-ring h-10 w-full min-w-0 rounded-xl bg-white pr-3.5 pl-10 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
           />
         </div>
 
@@ -51,7 +51,7 @@ export default function BuildersDirectory({ builders = [], campuses = [] }) {
           value={campusFilter}
           onChange={(e) => setCampusFilter(e.target.value)}
           aria-label="Filter builders by university"
-          className="card-ring h-10 rounded-xl bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] sm:w-52 focus:border-[#0B0C0E] focus:outline-none"
+          className="card-ring h-10 w-full min-w-0 max-w-full rounded-xl bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] sm:w-52 focus:border-[#0B0C0E] focus:outline-none"
         >
           <option value="all">All campuses ({builders.length})</option>
           {campuses.map((c) => (
