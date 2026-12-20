@@ -75,9 +75,9 @@ export async function POST(_request, { params }) {
     );
 
     if (!rpcErr && Array.isArray(rpcRows) && rpcRows[0]) {
-      revalidateTag("products", "max");
-      revalidateTag("leaderboard", "max");
-      revalidateTag("builders", "max");
+      revalidateTag("products", { expire: 0 });
+      revalidateTag("leaderboard", { expire: 0 });
+      revalidateTag("builders", { expire: 0 });
 
       return NextResponse.json({
         ok: true,
@@ -177,9 +177,9 @@ export async function POST(_request, { params }) {
 
     if (refErr) throw refErr;
 
-    revalidateTag("products", "max");
-    revalidateTag("leaderboard", "max");
-    revalidateTag("builders", "max");
+    revalidateTag("products", { expire: 0 });
+    revalidateTag("leaderboard", { expire: 0 });
+    revalidateTag("builders", { expire: 0 });
 
     return NextResponse.json({
       ok: true,

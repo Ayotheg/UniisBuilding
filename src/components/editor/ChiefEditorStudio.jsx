@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -70,6 +71,7 @@ export default function ChiefEditorStudio({
   builders = [],
   products = [],
 }) {
+  const router = useRouter();
   const [stories, setStories] = useState([]);
   const [mode, setMode] = useState("loading"); // "loading" | "supabase" | "mock" | "unauthorized" | "forbidden"
   const [authErrorMsg, setAuthErrorMsg] = useState("");
@@ -275,6 +277,7 @@ export default function ChiefEditorStudio({
       setIsNew(false);
       setSlugTouched(true);
       await loadStories();
+      router.refresh();
       setFeedback({
         type: "ok",
         text:

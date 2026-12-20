@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -59,6 +60,7 @@ const CAMPUS_COLORS = [
 ];
 
 export default function AdminModerationQueue() {
+  const router = useRouter();
   const [section, setSection] = useState("products"); // "products" | "communities" | "campuses"
   const [statusFilter, setStatusFilter] = useState("pending");
   const [products, setProducts] = useState([]);
@@ -179,6 +181,12 @@ export default function AdminModerationQueue() {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (toast?.type === "ok") {
+      router.refresh();
+    }
+  }, [toast, router]);
 
   useEffect(() => {
     if (section === "campuses") {

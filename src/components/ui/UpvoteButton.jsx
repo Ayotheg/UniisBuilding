@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowFatUp } from "@phosphor-icons/react";
-import { useUserProfile } from "@/lib/userProfileStore";
+import { fetchUserProfile, useUserProfile } from "@/lib/userProfileStore";
 import { signInWithGoogle } from "@/lib/authClient";
 
 const UPVOTE_SYNC_EVENT = "unibuilds:upvote-synced";
@@ -13,6 +14,7 @@ export default function UpvoteButton({
   productName = "product",
   compact = false,
 }) {
+  const router = useRouter();
   const { profile, authenticated } = useUserProfile();
   const serverInitiallyUpvoted = Boolean(
     authenticated &&
@@ -111,6 +113,8 @@ export default function UpvoteButton({
         setOverride({ upvoted: Boolean(data.upvoted), count: data.upvotes });
         broadcastSync(Boolean(data.upvoted), data.upvotes);
       }
+      fetchUserProfile({ force: true }).catch(() => {});
+      router.refresh();
     } catch {
       setOverride(previousOverride);
       broadcastSync(

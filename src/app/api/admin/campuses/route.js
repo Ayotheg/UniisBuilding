@@ -57,7 +57,8 @@ export async function POST(request) {
       );
     }
 
-    revalidateTag("directory", "max");
+    revalidateTag("directory", { expire: 0 });
+    revalidateTag("leaderboard", { expire: 0 });
     return NextResponse.json({ ok: true, campus: result.campus });
   } catch (err) {
     return NextResponse.json(

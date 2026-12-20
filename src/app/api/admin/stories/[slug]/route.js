@@ -20,7 +20,8 @@ export async function DELETE(_request, { params }) {
     const { error } = await supabase.from("stories").delete().eq("slug", slug);
     if (error) throw error;
 
-    revalidateTag("directory", "max");
+    revalidateTag("directory", { expire: 0 });
+    revalidateTag("stories", { expire: 0 });
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json(

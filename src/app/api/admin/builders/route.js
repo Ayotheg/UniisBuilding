@@ -142,7 +142,8 @@ export async function PATCH(request) {
 
     if (error) throw error;
 
-    revalidateTag("directory", "max");
+    revalidateTag("directory", { expire: 0 });
+    revalidateTag("builders", { expire: 0 });
     return NextResponse.json({ ok: true, builder: data });
   } catch (err) {
     return NextResponse.json(

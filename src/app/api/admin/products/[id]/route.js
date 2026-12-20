@@ -30,7 +30,11 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    revalidateTag("directory", "max");
+    revalidateTag("directory", { expire: 0 });
+    revalidateTag("products", { expire: 0 });
+    revalidateTag("leaderboard", { expire: 0 });
+    revalidateTag("builders", { expire: 0 });
+    revalidateTag("stories", { expire: 0 });
 
     return NextResponse.json({ ok: true, product: result.product });
   } catch (err) {

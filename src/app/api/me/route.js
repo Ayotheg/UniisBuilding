@@ -83,7 +83,8 @@ export async function PATCH(request) {
     );
 
     if (affectsPublicDirectory) {
-      revalidateTag("directory", "max");
+      revalidateTag("directory", { expire: 0 });
+      revalidateTag("builders", { expire: 0 });
     }
 
     return NextResponse.json({
@@ -233,11 +234,11 @@ export async function DELETE(request) {
     // 4. Clear local browser auth cookies cleanly (scope: "local" works after user deletion)
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
 
-    revalidateTag("directory", "max");
-    revalidateTag("builders", "max");
-    revalidateTag("products", "max");
-    revalidateTag("leaderboard", "max");
-    revalidateTag("stories", "max");
+    revalidateTag("directory", { expire: 0 });
+    revalidateTag("builders", { expire: 0 });
+    revalidateTag("products", { expire: 0 });
+    revalidateTag("leaderboard", { expire: 0 });
+    revalidateTag("stories", { expire: 0 });
 
     return NextResponse.json({ ok: true, deleted: true });
   } catch (err) {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CaretRight,
@@ -23,9 +24,11 @@ import {
 } from "@phosphor-icons/react";
 import Avatar from "@/components/ui/Avatar";
 import BackButton from "@/components/ui/BackButton";
+import LogoTile from "@/components/ui/LogoTile";
 import { CAMPUSES } from "@/data/campuses";
 import {
   useUserProfile,
+  fetchUserProfile,
   resetUserProfileCache,
 } from "@/lib/userProfileStore";
 import { signInWithGoogle, signOutUser } from "@/lib/authClient";
@@ -53,11 +56,20 @@ function ToggleSwitch({ checked, onChange, label }) {
 }
 
 export default function ProfileView() {
+  const router = useRouter();
   const { profile, authenticated, hydrated, updateProfile } = useUserProfile();
 
   const [notifPanelOpen, setNotifPanelOpen] = useState(false);
   const [editSheetOpen, setEditSheetOpen] = useState(false);
   const [nominateOpen, setNominateOpen] = useState(false);
+  const [upvotesSheetOpen, setUpvotesSheetOpen] = useState(false);
+  const [upvotedItems, setUpvotedItems] = useState([]);
+  const [upvotedTotal, setUpvotedTotal] = useState(0);
+  const [upvotedHasMore, setUpvotedHasMore] = useState(false);
+  const [loadingUpvotes, setLoadingUpvotes] = useState(false);
+  const [loadingMoreUpvotes, setLoadingMoreUpvotes] = useState(false);
+  const [upvotesError, setUpvotesError] = useState("");
+  const [unupvotingSlug, setUnupvotingSlug] = useState(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -136,6 +148,7 @@ export default function ProfileView() {
       const nextUrl = res.cdnUrl || res.publicUrl;
       if (nextUrl) {
         await updateProfile({ avatarUrl: nextUrl });
+        router.refresh();
       }
     } catch (err) {
       setPhotoError(err?.message || "Could not upload photo.");
@@ -237,6 +250,78 @@ export default function ProfileView() {
       websiteUrl: draftWebsiteUrl.trim(),
     });
     setEditSheetOpen(false);
+    router.refresh();
+  };
+
+  const loadUpvotedProducts = async (offset = 0, append = false) => {
+    if (append) {
+      setLoadingMoreUpvotes(true);
+    } else {
+      setLoadingUpvotes(true);
+      setUpvotesError("");
+    }
+    try {
+      const res = await fetch(`/api/me/upvotes?limit=10&offset=${offset}`, {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || "Could not load upvoted products.");
+      }
+      const nextItems = Array.isArray(data.items) ? data.items : [];
+      setUpvotedItems((prev) => (append ? [...prev, ...nextItems] : nextItems));
+      setUpvotedTotal(typeof data.total === "number" ? data.total : nextItems.length);
+      setUpvotedHasMore(Boolean(data.hasMore));
+    } catch (err) {
+      setUpvotesError(err?.message || "Could not load upvoted products.");
+    } finally {
+      setLoadingUpvotes(false);
+      setLoadingMoreUpvotes(false);
+    }
+  };
+
+  const openUpvotesSheet = () => {
+    setUpvotesSheetOpen(true);
+    loadUpvotedProducts(0, false);
+  };
+
+  const handleRemoveUpvote = async (item) => {
+    if (unupvotingSlug) return;
+    setUnupvotingSlug(item.slug);
+    try {
+      const res = await fetch(
+        `/api/products/${encodeURIComponent(item.slug)}/upvote`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return;
+
+      setUpvotedItems((prev) => prev.filter((p) => p.slug !== item.slug));
+      setUpvotedTotal((prev) => Math.max(0, prev - 1));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("unibuilds:upvote-synced", {
+            detail: {
+              slug: item.slug,
+              upvoted: Boolean(data.upvoted),
+              count:
+                typeof data.upvotes === "number"
+                  ? data.upvotes
+                  : Math.max(0, (item.upvotes ?? 1) - 1),
+            },
+          })
+        );
+      }
+      fetchUserProfile({ force: true }).catch(() => {});
+      router.refresh();
+    } finally {
+      setUnupvotingSlug(null);
+    }
   };
 
   if (!hydrated) {
@@ -550,9 +635,10 @@ export default function ProfileView() {
             </Link>
 
             {/* Upvoted Products */}
-            <Link
-              href="/discover#leaderboard"
-              className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
+            <button
+              type="button"
+              onClick={openUpvotesSheet}
+              className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[#FAFAFC] cursor-pointer focus:outline-none focus-visible:bg-[#FAFAFC]"
             >
               <span className="flex items-center gap-3">
                 <ArrowFatUp size={19} weight="regular" className="text-[#6B7280]" />
@@ -570,7 +656,7 @@ export default function ProfileView() {
                   className="text-[#9CA3AF] transition-transform duration-150 group-hover:translate-x-0.5"
                 />
               </span>
-            </Link>
+            </button>
 
             {/* Public Builder Profile Toggle */}
             <div className="flex items-center justify-between gap-3 px-4 py-3.5">
@@ -1216,6 +1302,138 @@ export default function ProfileView() {
                 {deletingAccount ? "Deleting…" : "Yes, delete"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Upvoted Products Paginated Sheet */}
+      {upvotesSheetOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/35 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Upvoted products"
+          onClick={() => setUpvotesSheetOpen(false)}
+        >
+          <div
+            className="max-h-[82dvh] w-full max-w-md overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl bg-white p-5 sm:p-6 shadow-xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-title text-[19px] font-bold tracking-[-0.02em] text-[#0B0C0E]">
+                  Upvoted Products
+                </h2>
+                <p className="text-[12.5px] text-[#6B7280]">
+                  {upvotedTotal === 0
+                    ? "Products you upvote appear here."
+                    : `Showing ${upvotedItems.length} of ${upvotedTotal}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUpvotesSheetOpen(false)}
+                aria-label="Close"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#6B7280] hover:bg-[#EFEFF2] hover:text-[#0B0C0E] cursor-pointer"
+              >
+                <X size={18} weight="regular" />
+              </button>
+            </div>
+
+            {loadingUpvotes ? (
+              <div className="space-y-2.5">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="h-16 animate-pulse rounded-2xl bg-[#F4F5F8]"
+                  />
+                ))}
+              </div>
+            ) : upvotesError ? (
+              <div className="rounded-2xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.07] px-4 py-3 text-[13px] text-[#9F1239]">
+                {upvotesError}
+              </div>
+            ) : upvotedItems.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#E2E4E9] px-5 py-10 text-center space-y-2">
+                <p className="font-title text-[15px] font-bold text-[#0B0C0E]">
+                  No upvoted products yet
+                </p>
+                <p className="text-[13px] text-[#6B7280]">
+                  Tap the upvote button on student tools you like to save them
+                  here.
+                </p>
+                <Link
+                  href="/discover"
+                  onClick={() => setUpvotesSheetOpen(false)}
+                  className="mt-2 inline-flex h-9 items-center rounded-xl bg-[#0B0C0E] px-4 text-[13px] font-medium text-white hover:bg-[#1E2026]"
+                >
+                  Explore Discover
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {upvotedItems.map((item) => (
+                  <div
+                    key={item.slug}
+                    className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#EFEFF2] bg-[#FAFAFC] p-2.5 transition-colors hover:bg-white"
+                  >
+                    <Link
+                      href={`/product/${item.slug}`}
+                      onClick={() => setUpvotesSheetOpen(false)}
+                      className="flex min-w-0 flex-1 items-center gap-3"
+                    >
+                      <LogoTile
+                        iconName={item.iconName}
+                        bg={item.logoBg}
+                        color={item.logoColor}
+                        logoUrl={item.logoUrl}
+                        name={item.name}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate font-title text-[14px] font-bold text-[#0B0C0E]">
+                            {item.name}
+                          </p>
+                          {item.campusShort && (
+                            <span className="shrink-0 rounded-full bg-[#EFEFF2] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#525866]">
+                              {item.campusShort}
+                            </span>
+                          )}
+                        </div>
+                        <p className="truncate text-[12px] text-[#6B7280]">
+                          {item.tagline}
+                        </p>
+                      </div>
+                    </Link>
+
+                    <button
+                      type="button"
+                      disabled={unupvotingSlug === item.slug}
+                      onClick={() => handleRemoveUpvote(item)}
+                      aria-label={`Remove upvote for ${item.name}`}
+                      title="Remove upvote"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-[#1D4ED8]/30 bg-[#1D4ED8]/[0.07] px-2.5 font-numbers tabular-nums text-[12.5px] font-semibold text-[#1D4ED8] transition-colors hover:border-[#C83E4D]/35 hover:bg-[#C83E4D]/[0.08] hover:text-[#C83E4D] disabled:opacity-50 cursor-pointer"
+                    >
+                      <ArrowFatUp size={13} weight="fill" />
+                      <span>{item.upvotes}</span>
+                    </button>
+                  </div>
+                ))}
+
+                {upvotedHasMore && (
+                  <button
+                    type="button"
+                    disabled={loadingMoreUpvotes}
+                    onClick={() =>
+                      loadUpvotedProducts(upvotedItems.length, true)
+                    }
+                    className="mt-2 h-10 w-full rounded-xl bg-[#EFEFF2] text-[13px] font-medium text-[#3F4450] transition-colors hover:bg-[#E5E7EC] hover:text-[#0B0C0E] disabled:opacity-50 cursor-pointer"
+                  >
+                    {loadingMoreUpvotes ? "Loading…" : "Load more"}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
