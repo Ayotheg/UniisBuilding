@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { ArrowFatUp } from "@phosphor-icons/react";
 import { fetchUserProfile, useUserProfile } from "@/lib/userProfileStore";
 import { signInWithGoogle } from "@/lib/authClient";
+import {
+  friendlyErrorMessage,
+  isBrowserOffline,
+  showToast,
+} from "@/lib/toast";
 
 const UPVOTE_SYNC_EVENT = "unibuilds:upvote-synced";
 
@@ -58,6 +63,11 @@ export default function UpvoteButton({
     e.stopPropagation();
     if (pending || !productSlug) return;
 
+    if (isBrowserOffline()) {
+      showToast("You're offline", "error");
+      return;
+    }
+
     // Require real sign-in instead of applying a fake local upvote
     if (!authenticated) {
       try {
@@ -100,11 +110,13 @@ export default function UpvoteButton({
       }
 
       if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
         setOverride(previousOverride);
         broadcastSync(
           previousOverride ? previousOverride.upvoted : serverInitiallyUpvoted,
           previousOverride ? previousOverride.count : initialCount
         );
+        showToast(errData?.error || "Upvote failed", "error");
         return;
       }
 
@@ -115,12 +127,13 @@ export default function UpvoteButton({
       }
       fetchUserProfile({ force: true }).catch(() => {});
       router.refresh();
-    } catch {
+    } catch (err) {
       setOverride(previousOverride);
       broadcastSync(
         previousOverride ? previousOverride.upvoted : serverInitiallyUpvoted,
         previousOverride ? previousOverride.count : initialCount
       );
+      showToast(friendlyErrorMessage(err, "Upvote failed"), "error");
     } finally {
       setPending(false);
     }

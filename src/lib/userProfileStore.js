@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  friendlyErrorMessage,
+  isBrowserOffline,
+  showToast,
+} from "@/lib/toast";
 
 /**
  * Contract Bridge: User Profile & Preferences Store Adapter.
@@ -139,20 +144,53 @@ export async function updateUserProfile(patch) {
   }
 
   if (cachedAuthState.authenticated) {
-    const res = await fetch("/api/me", {
-      method: "PATCH",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
+    if (isBrowserOffline()) {
+      showToast("You're offline", "error");
+      return cachedAuthState.profile || readStoredProfile();
+    }
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data?.profile) {
-        cachedAuthState.profile = data.profile;
-        broadcastProfile(data.profile, true);
-        return data.profile;
+    const previous = cachedAuthState.profile || readStoredProfile();
+    const optimistic = {
+      ...previous,
+      ...patch,
+      notifications: patch.notifications
+        ? { ...(previous.notifications || {}), ...patch.notifications }
+        : previous.notifications,
+    };
+
+    // Instant optimistic UI update (0ms) before network roundtrip
+    cachedAuthState.profile = optimistic;
+    broadcastProfile(optimistic, true);
+
+    try {
+      const res = await fetch("/api/me", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.profile) {
+          cachedAuthState.profile = data.profile;
+          broadcastProfile(data.profile, true);
+          return data.profile;
+        }
+        return optimistic;
       }
+
+      const errData = await res.json().catch(() => ({}));
+      // Roll back optimistic state if server rejected the update
+      cachedAuthState.profile = previous;
+      broadcastProfile(previous, true);
+      showToast(errData?.error || "Couldn't save", "error");
+      return previous;
+    } catch (err) {
+      cachedAuthState.profile = previous;
+      broadcastProfile(previous, true);
+      showToast(friendlyErrorMessage(err, "Couldn't save"), "error");
+      return previous;
     }
   }
 

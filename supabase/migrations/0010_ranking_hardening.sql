@@ -72,7 +72,7 @@ create policy "Authenticated users can upvote approved products"
       from public.products p
       where p.id = product_id
         and p.status = 'approved'
-        and p.submitted_by <> builder_id
+        and (p.submitted_by is null or p.submitted_by <> builder_id)
     )
     and not exists (
       select 1
