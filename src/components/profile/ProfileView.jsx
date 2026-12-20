@@ -1382,12 +1382,11 @@ export default function ProfileView() {
                       className="flex min-w-0 flex-1 items-center gap-3"
                     >
                       <LogoTile
-                        iconName={item.iconName}
-                        bg={item.logoBg}
-                        color={item.logoColor}
-                        logoUrl={item.logoUrl}
+                        logo={item.logo}
                         name={item.name}
-                        size="sm"
+                        category={item.category}
+                        darkLogoWell={item.darkLogoWell}
+                        size="md"
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
