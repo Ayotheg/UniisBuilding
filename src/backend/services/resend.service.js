@@ -47,6 +47,7 @@ export async function addContactToResendAudience({ email, name }) {
       `${RESEND_API_BASE}/audiences/${encodeURIComponent(audienceId)}/contacts`,
       {
         method: "POST",
+        signal: AbortSignal.timeout(4000),
         headers: {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
@@ -92,6 +93,7 @@ export async function removeContactFromResendAudience(email) {
       `${RESEND_API_BASE}/audiences/${encodeURIComponent(audienceId)}/contacts/${encodeURIComponent(cleanEmail)}`,
       {
         method: "DELETE",
+        signal: AbortSignal.timeout(4000),
         headers: {
           Authorization: `Bearer ${apiKey}`,
         },

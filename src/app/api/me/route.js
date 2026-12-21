@@ -105,6 +105,8 @@ export async function PATCH(request) {
     if (affectsPublicDirectory) {
       revalidateTag("directory", { expire: 0 });
       revalidateTag("builders", { expire: 0 });
+      revalidateTag("products", { expire: 0 });
+      revalidateTag("stories", { expire: 0 });
     }
 
     return NextResponse.json({

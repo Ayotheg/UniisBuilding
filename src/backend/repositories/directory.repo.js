@@ -329,7 +329,7 @@ async function queryPublicBuildersRows(supabase, handle = null) {
   const run = (cols) => {
     let q = supabase.from("public_builders").select(cols);
     if (handle) {
-      q = q.ilike("handle", handle).maybeSingle();
+      q = q.eq("handle", String(handle).toLowerCase()).maybeSingle();
     } else {
       q = q.order("created_at", { ascending: true });
     }

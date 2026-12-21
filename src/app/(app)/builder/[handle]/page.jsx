@@ -7,8 +7,8 @@ import {
   At,
 } from "@phosphor-icons/react/dist/ssr";
 import {
+  getAllBuilders,
   getBuilderByHandle,
-  getBuilders,
   getStories,
 } from "@/lib/queries";
 import BackButton from "@/components/ui/BackButton";
@@ -26,7 +26,7 @@ function normalizeExternalUrl(raw, prefix = "https://") {
 }
 
 export async function generateStaticParams() {
-  const builders = await getBuilders();
+  const builders = await getAllBuilders();
   if (!builders.length) return [{ handle: "__placeholder__" }];
   return builders.map((b) => ({ handle: b.handle }));
 }
@@ -62,10 +62,10 @@ export default async function BuilderProfilePage({ params }) {
   );
 
   const xUrl = builder.xHandle
-    ? `https://x.com/${builder.xHandle.replace(/^@/, "")}`
+    ? `https://x.com/${encodeURIComponent(builder.xHandle.replace(/^@/, ""))}`
     : null;
   const githubUrl = builder.githubHandle
-    ? `https://github.com/${builder.githubHandle.replace(/^@/, "")}`
+    ? `https://github.com/${encodeURIComponent(builder.githubHandle.replace(/^@/, ""))}`
     : null;
   const linkedinUrl = normalizeExternalUrl(
     builder.linkedinUrl,
@@ -88,7 +88,9 @@ export default async function BuilderProfilePage({ params }) {
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 md:py-10">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
       />
 
       {/* Top Bar: Back + Campus Pill */}

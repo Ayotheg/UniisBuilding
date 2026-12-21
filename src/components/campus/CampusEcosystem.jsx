@@ -30,6 +30,24 @@ function getCommunityMeta(name = "") {
 }
 
 export default function CampusEcosystem({ campus, builders = [] }) {
+  // Only show verified shippers (>= 1 approved product), ranked by merit
+  const rankedBuilders = builders
+    .filter((b) => (b.products?.length ?? 0) > 0)
+    .sort((a, b) => {
+    if (Boolean(b.isFeatured) !== Boolean(a.isFeatured)) {
+      return Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
+    }
+    const aUpvotes = (a.products || []).reduce((s, p) => s + (p.upvotes || 0), 0);
+    const bUpvotes = (b.products || []).reduce((s, p) => s + (p.upvotes || 0), 0);
+    if (bUpvotes !== aUpvotes) return bUpvotes - aUpvotes;
+    return (b.products?.length ?? 0) - (a.products?.length ?? 0);
+  });
+
+  const MAX_VISIBLE_BUILDERS = 5;
+  const visibleBuilders = rankedBuilders.slice(0, MAX_VISIBLE_BUILDERS);
+  const hasMoreBuilders = rankedBuilders.length > MAX_VISIBLE_BUILDERS;
+  const campusBuildersHref = `/builders?campus=${encodeURIComponent(campus.slug)}`;
+
   return (
     <section
       aria-label={`${campus.short} builders and communities`}
@@ -45,7 +63,7 @@ export default function CampusEcosystem({ campus, builders = [] }) {
                 Builders at {campus.short}
               </h2>
               <span className="rounded-full bg-white px-2 py-0.5 font-numbers tabular-nums text-[11px] font-semibold text-[#525866] shadow-2xs">
-                {builders.length}
+                {rankedBuilders.length}
               </span>
             </div>
             <p className="mt-0.5 text-[12.5px] text-[#6B7280]">
@@ -54,7 +72,7 @@ export default function CampusEcosystem({ campus, builders = [] }) {
           </div>
 
           <Link
-            href="/discover#builders"
+            href={campusBuildersHref}
             className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#3F4450] shadow-2xs transition-colors duration-150 hover:text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
           >
             <span>All</span>
@@ -63,9 +81,9 @@ export default function CampusEcosystem({ campus, builders = [] }) {
         </div>
 
         {/* Inner White Roster Sleeve */}
-        {builders.length > 0 ? (
+        {visibleBuilders.length > 0 ? (
           <div className="divide-y divide-[#F0F1F4] overflow-hidden rounded-[20px] border border-[#E8E9EF] bg-white">
-            {builders.map((builder) => {
+            {visibleBuilders.map((builder) => {
               const shippedCount = builder.products?.length ?? 0;
 
               return (
@@ -132,6 +150,23 @@ export default function CampusEcosystem({ campus, builders = [] }) {
                 </Link>
               );
             })}
+
+            {/* View full campus builders list when more than 5 */}
+            {hasMoreBuilders && (
+              <Link
+                href={campusBuildersHref}
+                className="group flex items-center justify-between gap-2 bg-[#FAFAFC] px-4 py-3 text-[13px] font-medium text-[#0B0C0E] transition-colors duration-150 hover:bg-[#F4F5F8]"
+              >
+                <span>
+                  View all {rankedBuilders.length} {campus.short} builders
+                </span>
+                <ArrowUpRight
+                  size={14}
+                  weight="regular"
+                  className="text-[#6B7280] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#0B0C0E]"
+                />
+              </Link>
+            )}
 
             {/* Subtle claim footer row */}
             <Link

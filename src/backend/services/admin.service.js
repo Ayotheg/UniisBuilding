@@ -60,11 +60,25 @@ export async function moderateProduct(supabase, productId, nextStatus) {
     return { error: "Status must be approved, rejected, or pending.", status: 400 };
   }
 
+  // Read previous state so re-approvals preserve approved_at and never double-email
+  const { data: prev } = await supabase
+    .from("products")
+    .select("status, approved_at")
+    .eq("id", productId)
+    .maybeSingle();
+
+  const wasAlreadyApproved = Boolean(
+    prev?.status === "approved" || prev?.approved_at
+  );
+
   const { data: updated, error: updErr } = await supabase
     .from("products")
     .update({
       status: nextStatus,
-      approved_at: nextStatus === "approved" ? new Date().toISOString() : null,
+      approved_at:
+        nextStatus === "approved"
+          ? prev?.approved_at || new Date().toISOString()
+          : prev?.approved_at || null,
     })
     .eq("id", productId)
     .select(
@@ -115,7 +129,7 @@ export async function moderateProduct(supabase, productId, nextStatus) {
     );
   }
 
-  return { status: 200, product: updated };
+  return { status: 200, product: updated, wasAlreadyApproved };
 }
 
 export async function listAllStories(supabase) {

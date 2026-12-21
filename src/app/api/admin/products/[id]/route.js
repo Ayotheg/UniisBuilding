@@ -32,32 +32,62 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    // Notify submitter via Resend when their product is approved (respecting notify_approvals)
+    // Notify submitter + co-builders via Resend on first-time approval (respecting notify_approvals)
     if (
       body?.status === "approved" &&
-      result.product?.submitted_by &&
-      result.product?.builders?.notify_approvals !== false
+      !result.wasAlreadyApproved &&
+      result.product?.id
     ) {
       try {
-        const { url, secretKey } = getSupabaseConfig();
+        const { url } = getSupabaseConfig();
+        const secretKey =
+          process.env.SUPABASE_SECRET_KEY?.trim() ||
+          process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+          "";
+
         if (url && secretKey) {
           const adminClient = createClient(url, secretKey, {
             auth: { persistSession: false, autoRefreshToken: false },
           });
-          const { data: submitter } = await adminClient
-            .from("builders")
-            .select("email, name")
-            .eq("id", result.product.submitted_by)
-            .maybeSingle();
 
-          if (submitter?.email) {
-            await sendProductApprovedEmail({
-              email: submitter.email,
-              name: submitter.name || "",
-              productName: result.product.name,
-              productSlug: result.product.slug,
-              campusName: result.product.campuses?.short || "",
-            });
+          const recipientIds = new Set();
+          if (result.product.submitted_by) {
+            recipientIds.add(result.product.submitted_by);
+          }
+
+          try {
+            const { data: collabs } = await adminClient
+              .from("product_collaborators")
+              .select("builder_id")
+              .eq("product_id", result.product.id);
+            for (const c of collabs || []) {
+              if (c.builder_id) recipientIds.add(c.builder_id);
+            }
+          } catch {
+            // Ignore if collaborators table isn't present
+          }
+
+          if (recipientIds.size > 0) {
+            const { data: recipients } = await adminClient
+              .from("builders")
+              .select("id, email, name, notify_approvals")
+              .in("id", Array.from(recipientIds));
+
+            const eligible = (recipients || []).filter(
+              (r) => r?.email && r.notify_approvals !== false
+            );
+
+            await Promise.allSettled(
+              eligible.map((r) =>
+                sendProductApprovedEmail({
+                  email: r.email,
+                  name: r.name || "",
+                  productName: result.product.name,
+                  productSlug: result.product.slug,
+                  campusName: result.product.campuses?.short || "",
+                })
+              )
+            );
           }
         }
       } catch (mailErr) {

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getBuilders, getCampuses, getProducts } from "@/lib/queries";
+import { getAllBuilders, getCampuses, getProducts } from "@/lib/queries";
 import ChiefEditorStudio from "@/components/editor/ChiefEditorStudio";
 
 export const metadata = {
@@ -11,7 +11,7 @@ export const metadata = {
 export default async function AdminStoriesPage() {
   const [campuses, builders, products] = await Promise.all([
     getCampuses(),
-    getBuilders(),
+    getAllBuilders(),
     getProducts(),
   ]);
 

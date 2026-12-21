@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { getAllBuilders, getCampuses } from "@/lib/queries";
 import SectionHeader from "@/components/ui/SectionHeader";
 import BackButton from "@/components/ui/BackButton";
@@ -24,7 +25,13 @@ export default async function BuildersPage() {
         subtitle="Students shipping software, tools, and startups across campuses"
       />
 
-      <BuildersDirectory builders={builders} campuses={campuses} />
+      <Suspense
+        fallback={
+          <div className="h-48 animate-pulse rounded-3xl bg-[#EFEFF2]/70" />
+        }
+      >
+        <BuildersDirectory builders={builders} campuses={campuses} />
+      </Suspense>
     </div>
   );
 }
