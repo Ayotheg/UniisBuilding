@@ -207,6 +207,7 @@ export async function provisionBuilderForUser(supabase, user) {
       avatar_bg: avatarBg,
       role: "student",
       campus_id: null,
+      notify_weekly_digest: false,
       ...(supportsAvatarUrlCol && googleAvatarUrl
         ? { avatar_url: googleAvatarUrl }
         : {}),

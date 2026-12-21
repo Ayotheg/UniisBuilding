@@ -763,11 +763,10 @@ export default function ProfileView() {
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-[13.5px] font-medium text-[#0B0C0E]">
-                        Weekly{" "}
-                        {activeCampus ? activeCampus.short : "campus"} digest
+                        Product updates &amp; weekly digest
                       </p>
                       <p className="text-[12px] text-[#6B7280]">
-                        New tools shipped on your campus every Sunday
+                        Weekly campus launches and UniBuilds news
                       </p>
                     </div>
                     <ToggleSwitch
@@ -775,7 +774,7 @@ export default function ProfileView() {
                       onChange={(val) =>
                         updateProfile({ notifications: { weeklyDigest: val } })
                       }
-                      label="Weekly campus digest"
+                      label="Product updates and weekly digest"
                     />
                   </div>
                 </div>

@@ -7,6 +7,10 @@ import {
   getBuilderProfilePayload,
   updateBuilderProfile,
 } from "@/backend/services/auth.service";
+import {
+  addContactToResendAudience,
+  removeContactFromResendAudience,
+} from "@/backend/services/resend.service";
 
 export async function GET() {
   if (!isSupabaseConfigured()) {
@@ -81,6 +85,22 @@ export async function PATCH(request) {
       user,
       patch
     );
+
+    // Sync explicit mailing list opt-in / opt-out with Resend Audience
+    if (
+      patch?.notifications &&
+      typeof patch.notifications.weeklyDigest === "boolean" &&
+      user.email
+    ) {
+      if (patch.notifications.weeklyDigest) {
+        await addContactToResendAudience({
+          email: user.email,
+          name: profile?.name || user.user_metadata?.full_name || "",
+        });
+      } else {
+        await removeContactFromResendAudience(user.email);
+      }
+    }
 
     if (affectsPublicDirectory) {
       revalidateTag("directory", { expire: 0 });
@@ -231,7 +251,10 @@ export async function DELETE(request) {
       );
     }
 
-    // 4. Clear local browser auth cookies cleanly (scope: "local" works after user deletion)
+    // 4. Remove from Resend mailing list (if subscribed) & clear local auth cookies
+    if (user.email) {
+      await removeContactFromResendAudience(user.email);
+    }
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
 
     revalidateTag("directory", { expire: 0 });
