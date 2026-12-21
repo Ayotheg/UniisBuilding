@@ -117,3 +117,62 @@ export async function removeContactFromResendAudience(email) {
     return { ok: false };
   }
 }
+
+/**
+ * Sends a 1-to-1 Welcome Email using a published Resend Dashboard Template.
+ * Triggered once when a brand-new user signs in for the first time.
+ *
+ * Required env vars:
+ * - RESEND_API_KEY
+ * - RESEND_FROM_EMAIL (e.g. "UniBuilds <hello@unibuilds.dev>")
+ * - RESEND_WELCOME_TEMPLATE_ID (Template ID from Resend -> Templates)
+ */
+export async function sendWelcomeEmail({ email, name }) {
+  const apiKey = process.env.RESEND_API_KEY?.trim() || "";
+  const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "";
+  const templateId = process.env.RESEND_WELCOME_TEMPLATE_ID?.trim() || "";
+
+  if (!apiKey || !fromEmail || !templateId || !email) {
+    return { skipped: true };
+  }
+
+  const { firstName } = splitName(name);
+
+  try {
+    const res = await fetch(`${RESEND_API_BASE}/emails`, {
+      method: "POST",
+      signal: AbortSignal.timeout(4000),
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [email.trim().toLowerCase()],
+        template: {
+          id: templateId,
+          variables: {
+            name: firstName || "Builder",
+          },
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      console.error(
+        `[UniBuilds] Resend welcome email warning (${res.status}):`,
+        body
+      );
+      return { ok: false, status: res.status };
+    }
+
+    return { ok: true };
+  } catch (err) {
+    console.error(
+      "[UniBuilds] Resend welcome email failed:",
+      err?.message || err
+    );
+    return { ok: false };
+  }
+}

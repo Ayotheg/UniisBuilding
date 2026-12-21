@@ -126,10 +126,10 @@ export default function TermsOfServicePage() {
           For takedown requests, copyright concerns, or general questions, reach
           out to{" "}
           <a
-            href="mailto:hello@unibuilds.live"
+            href="mailto:hello@unibuilds.dev"
             className="text-[#1D4ED8] underline underline-offset-2"
           >
-            hello@unibuilds.live
+            hello@unibuilds.dev
           </a>
           .
         </p>

@@ -823,7 +823,7 @@ export default function ProfileView() {
 
             {/* Help & Support */}
             <a
-              href="mailto:hello@unibuilds.live"
+              href="mailto:hello@unibuilds.dev"
               className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
             >
               <span className="flex items-center gap-3">

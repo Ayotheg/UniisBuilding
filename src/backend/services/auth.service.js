@@ -1,3 +1,5 @@
+import { sendWelcomeEmail } from "@/backend/services/resend.service";
+
 const AVATAR_PRESETS = [
   "futa-hoodie",
   "emerald-crew",
@@ -222,6 +224,8 @@ export async function provisionBuilderForUser(supabase, user) {
       .single();
 
     if (!insertErr) {
+      // Await welcome email before Vercel freezes the serverless response
+      await sendWelcomeEmail({ email, name: displayName }).catch(() => {});
       return {
         ...inserted,
         avatar_url: inserted.avatar_url || googleAvatarUrl || null,

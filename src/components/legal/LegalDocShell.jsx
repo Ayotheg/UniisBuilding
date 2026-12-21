@@ -31,10 +31,10 @@ export default function LegalDocShell({
           <footer className="border-t border-[#F0F1F4] pt-6 text-[13px] text-[#525866] flex flex-wrap items-center justify-between gap-2">
             <span>Questions or requests?</span>
             <a
-              href="mailto:hello@unibuilds.live"
+              href="mailto:hello@unibuilds.dev"
               className="font-mono text-[12.5px] font-medium text-[#0B0C0E] underline decoration-[#D5D8E0] underline-offset-4 hover:decoration-[#0B0C0E]"
             >
-              hello@unibuilds.live
+              hello@unibuilds.dev
             </a>
           </footer>
         </article>

@@ -96,10 +96,10 @@ export default function PrivacyPolicyPage() {
         <p>
           We use{" "}
           <a
-            href="mailto:hello@unibuilds.live"
+            href="mailto:hello@unibuilds.dev"
             className="text-[#1D4ED8] underline underline-offset-2"
           >
-            hello@unibuilds.live
+            hello@unibuilds.dev
           </a>{" "}
           for platform notifications, product updates, and our newsletter. You
           stay in control of marketing and update emails: you can turn{" "}
@@ -192,10 +192,10 @@ export default function PrivacyPolicyPage() {
           access, correct, or delete your personal data, opt out of email
           updates, or ask questions by emailing{" "}
           <a
-            href="mailto:hello@unibuilds.live"
+            href="mailto:hello@unibuilds.dev"
             className="text-[#1D4ED8] underline underline-offset-2"
           >
-            hello@unibuilds.live
+            hello@unibuilds.dev
           </a>
           .
         </p>
