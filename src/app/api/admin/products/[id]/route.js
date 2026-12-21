@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { isSupabaseConfigured } from "@/backend/supabase/config";
+import { createClient } from "@supabase/supabase-js";
+import { getSupabaseConfig, isSupabaseConfigured } from "@/backend/supabase/config";
 import { createServerSupabaseClient } from "@/backend/supabase/server";
 import {
   moderateProduct,
   requireRole,
 } from "@/backend/services/admin.service";
+import { sendProductApprovedEmail } from "@/backend/services/resend.service";
 
 export async function PATCH(request, { params }) {
   if (!isSupabaseConfigured()) {
@@ -28,6 +30,42 @@ export async function PATCH(request, { params }) {
 
     if (result.error) {
       return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+
+    // Notify submitter via Resend when their product is approved (respecting notify_approvals)
+    if (
+      body?.status === "approved" &&
+      result.product?.submitted_by &&
+      result.product?.builders?.notify_approvals !== false
+    ) {
+      try {
+        const { url, secretKey } = getSupabaseConfig();
+        if (url && secretKey) {
+          const adminClient = createClient(url, secretKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          });
+          const { data: submitter } = await adminClient
+            .from("builders")
+            .select("email, name")
+            .eq("id", result.product.submitted_by)
+            .maybeSingle();
+
+          if (submitter?.email) {
+            await sendProductApprovedEmail({
+              email: submitter.email,
+              name: submitter.name || "",
+              productName: result.product.name,
+              productSlug: result.product.slug,
+              campusName: result.product.campuses?.short || "",
+            });
+          }
+        }
+      } catch (mailErr) {
+        console.error(
+          "[UniBuilds] Product approval email lookup warning:",
+          mailErr?.message || mailErr
+        );
+      }
     }
 
     revalidateTag("directory", { expire: 0 });

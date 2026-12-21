@@ -176,3 +176,77 @@ export async function sendWelcomeEmail({ email, name }) {
     return { ok: false };
   }
 }
+
+/**
+ * Sends a 1-to-1 Product Approved Email using a published Resend Dashboard Template.
+ * Triggered when an admin approves a product in `/admin` (respecting `notify_approvals`).
+ *
+ * Required env vars:
+ * - RESEND_API_KEY
+ * - RESEND_FROM_EMAIL (e.g. "UniBuilds <hello@unibuilds.dev>")
+ * - RESEND_APPROVAL_TEMPLATE_ID (Template ID from Resend -> Templates)
+ */
+export async function sendProductApprovedEmail({
+  email,
+  name,
+  productName,
+  productSlug,
+  campusName,
+}) {
+  const apiKey = process.env.RESEND_API_KEY?.trim() || "";
+  const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "";
+  const templateId = process.env.RESEND_APPROVAL_TEMPLATE_ID?.trim() || "";
+
+  if (!apiKey || !fromEmail || !templateId || !email || !productName) {
+    return { skipped: true };
+  }
+
+  const { firstName } = splitName(name);
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL || "https://unibuilds.dev"
+  ).replace(/\/+$/, "");
+  const productUrl = productSlug
+    ? `${siteUrl}/product/${encodeURIComponent(productSlug)}`
+    : `${siteUrl}/discover`;
+
+  try {
+    const res = await fetch(`${RESEND_API_BASE}/emails`, {
+      method: "POST",
+      signal: AbortSignal.timeout(4000),
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [email.trim().toLowerCase()],
+        template: {
+          id: templateId,
+          variables: {
+            name: firstName || "Builder",
+            product_name: String(productName).trim(),
+            product_url: productUrl,
+            campus_name: campusName ? String(campusName).trim() : "UniBuilds",
+          },
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      console.error(
+        `[UniBuilds] Resend approval email warning (${res.status}):`,
+        body
+      );
+      return { ok: false, status: res.status };
+    }
+
+    return { ok: true };
+  } catch (err) {
+    console.error(
+      "[UniBuilds] Resend approval email failed:",
+      err?.message || err
+    );
+    return { ok: false };
+  }
+}

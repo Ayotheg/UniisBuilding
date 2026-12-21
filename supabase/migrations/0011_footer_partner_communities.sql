@@ -10,4 +10,3 @@ alter table public.communities
 create index if not exists idx_communities_footer_featured
   on public.communities(is_footer_featured)
   where is_footer_featured = true;
-t red
