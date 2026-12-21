@@ -159,8 +159,10 @@ export async function listAllStories(supabase) {
 
   if (
     error &&
-    (String(error.message || "").includes("portrait_url") ||
-      String(error.message || "").includes("avatar_url"))
+    (error.code === "42501" ||
+      /portrait_url|avatar_url|permission denied/i.test(
+        String(error.message || "")
+      ))
   ) {
     const retry = await supabase
       .from("stories")
@@ -253,11 +255,26 @@ export async function createOrUpdateStory(supabase, authorBuilder, payload) {
   return { status: 200, story };
 }
 
+function parseLandmarks(raw) {
+  const list = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+      ? raw.split(",")
+      : [];
+  return Array.from(
+    new Set(
+      list
+        .map((item) => String(item || "").trim().slice(0, 40))
+        .filter(Boolean)
+    )
+  ).slice(0, 8);
+}
+
 export async function listAdminCampuses(supabase) {
   const { data, error } = await supabase
     .from("campuses")
     .select(
-      "id, slug, short, name, city, state, tagline, color, is_approved, created_at"
+      "id, slug, short, name, city, state, tagline, color, landmarks, is_approved, created_at"
     )
     .order("is_approved", { ascending: true })
     .order("name", { ascending: true });
@@ -267,14 +284,25 @@ export async function listAdminCampuses(supabase) {
 }
 
 export async function upsertAdminCampus(supabase, payload) {
-  // Fast approval toggle by campus ID
-  if (payload?.id && typeof payload?.isApproved === "boolean") {
+  // Fast update by campus ID (approval toggle and/or landmarks edit)
+  if (
+    payload?.id &&
+    (typeof payload?.isApproved === "boolean" || "landmarks" in payload)
+  ) {
+    const updates = {};
+    if (typeof payload.isApproved === "boolean") {
+      updates.is_approved = payload.isApproved;
+    }
+    if ("landmarks" in payload) {
+      updates.landmarks = parseLandmarks(payload.landmarks);
+    }
+
     const { data, error } = await supabase
       .from("campuses")
-      .update({ is_approved: payload.isApproved })
+      .update(updates)
       .eq("id", payload.id)
       .select(
-        "id, slug, short, name, city, state, tagline, color, is_approved"
+        "id, slug, short, name, city, state, tagline, color, landmarks, is_approved"
       )
       .maybeSingle();
 
@@ -309,6 +337,7 @@ export async function upsertAdminCampus(supabase, payload) {
     typeof payload?.color === "string" && /^#[0-9a-f]{3,8}$/i.test(payload.color.trim())
       ? payload.color.trim()
       : "#0B0C0E";
+  const landmarks = parseLandmarks(payload?.landmarks);
 
   if (name.length < 3 || !short || !slug) {
     return {
@@ -328,12 +357,13 @@ export async function upsertAdminCampus(supabase, payload) {
         state,
         tagline,
         color,
+        landmarks,
         is_approved: payload?.isApproved !== false,
       },
       { onConflict: "slug" }
     )
     .select(
-      "id, slug, short, name, city, state, tagline, color, is_approved"
+      "id, slug, short, name, city, state, tagline, color, landmarks, is_approved"
     )
     .single();
 

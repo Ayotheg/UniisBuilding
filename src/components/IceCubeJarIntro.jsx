@@ -3,6 +3,7 @@
 import { useEffect, useRef, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CUBE_LOGOS } from "@/data/cubeLogos";
+import UniBuildsLogo from "@/components/ui/UniBuildsLogo";
 
 function FallbackSymbol({ symbol, color }) {
   const props = {
@@ -224,6 +225,7 @@ export default function IceCubeJarIntro({
   const gravityRef = useRef({ x: 0, y: 0.84 });
   const enableSensorsRef = useRef(null);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [cubesSettled, setCubesSettled] = useState(false);
 
   const handleContinue = useCallback(() => {
     if (typeof onContinueWithGoogle === "function") {
@@ -261,6 +263,16 @@ export default function IceCubeJarIntro({
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     let prefersReducedMotion = motionQuery.matches;
     setReducedMotion(prefersReducedMotion);
+    let settledEmitted = false;
+    const markSettled = () => {
+      if (settledEmitted) return;
+      settledEmitted = true;
+      setCubesSettled(true);
+    };
+    if (prefersReducedMotion) {
+      markSettled();
+    }
+    const settleFallbackTimer = window.setTimeout(markSettled, 2200);
 
     let metrics = getLayoutMetrics(jar.clientWidth, jar.clientHeight);
     jar.style.setProperty("--cube-size", `${metrics.size}px`);
@@ -341,6 +353,7 @@ export default function IceCubeJarIntro({
     paintBodies(bodiesRef.current);
 
     let lastTime = performance.now();
+    let settleFrames = 0;
     let calmFrames = 0;
     let running = false;
 
@@ -532,6 +545,18 @@ export default function IceCubeJarIntro({
       }
 
       const avgMotion = bodies.length > 0 ? totalMotion / bodies.length : 0;
+      if (!settledEmitted) {
+        const allEntered = bodies.every((b) => b.y >= 0);
+        if (allEntered && avgMotion < 0.35) {
+          settleFrames += 1;
+          if (settleFrames >= 10) {
+            markSettled();
+          }
+        } else {
+          settleFrames = 0;
+        }
+      }
+
       if (avgMotion < 0.075) {
         calmFrames += 1;
       } else {
@@ -764,6 +789,7 @@ export default function IceCubeJarIntro({
     observer.observe(jar);
 
     return () => {
+      window.clearTimeout(settleFallbackTimer);
       observer.disconnect();
       motionQuery.removeEventListener("change", handleReducedMotionChange);
       if (sensorsAttached) {
@@ -789,10 +815,16 @@ export default function IceCubeJarIntro({
           className="glass-jar-noise pointer-events-none absolute inset-0 z-10"
         />
 
-        {/* Top-left UniBuilds. wordmark promoted to h1 */}
+        {/* Top-left UniBuilds wordmark promoted to h1 — writes on once cubes finish dropping */}
         <header className="pointer-events-none select-none absolute top-5 left-5 sm:top-7 sm:left-8 z-30">
-          <h1 className="font-[family-name:var(--font-satoshi)] text-[18px] sm:text-[20px] font-bold tracking-[-0.025em] text-[#0B0C0E]">
-            UniBuilds.
+          <h1 className="text-[#0B0C0E]">
+            <span className="sr-only">UniBuilds</span>
+            <UniBuildsLogo
+              className="block h-7 sm:h-8 w-auto"
+              animate={!reducedMotion}
+              play={cubesSettled}
+              ariaHidden
+            />
           </h1>
         </header>
 

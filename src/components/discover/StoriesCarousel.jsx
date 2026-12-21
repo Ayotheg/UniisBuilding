@@ -6,7 +6,6 @@ import {
   CaretLeft,
   CaretRight,
   ArrowUpRight,
-  PencilSimpleLine,
 } from "@phosphor-icons/react";
 import LogoTile from "@/components/ui/LogoTile";
 import UpvoteButton from "@/components/ui/UpvoteButton";
@@ -18,8 +17,6 @@ const STORY_DURATION_MS = 5000;
 
 export default function StoriesCarousel({ stories = [] }) {
   const { profile, hydrated } = useUserProfile();
-  const canEditStories =
-    profile?.role === "editor" || profile?.role === "admin";
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [failedPortraitUrl, setFailedPortraitUrl] = useState(null);
@@ -98,15 +95,6 @@ export default function StoriesCarousel({ stories = [] }) {
         </div>
 
         <div className="flex items-center gap-1.5">
-          {canEditStories && (
-            <Link
-              href="/admin/stories"
-              className="mr-1 inline-flex h-7 items-center gap-1 rounded-lg bg-[#0B0C0E] px-2.5 text-[11.5px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026]"
-            >
-              <PencilSimpleLine size={13} weight="bold" />
-              <span>Write</span>
-            </Link>
-          )}
           <button
             type="button"
             onClick={goPrev}
@@ -206,28 +194,30 @@ export default function StoriesCarousel({ stories = [] }) {
                 “{active.quote}”
               </blockquote>
 
-              <div className="flex items-center gap-1.5 text-[12px] text-white/60">
-                <span className="font-medium text-white/95">
+              <div className="flex min-w-0 items-center gap-1.5 overflow-hidden text-[12px] text-white/60">
+                <span className="truncate font-medium text-white/95">
                   {active.author}
                 </span>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" className="shrink-0">·</span>
                 <Link
                   href={`/campus/${active.campusSlug}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="pointer-events-auto relative z-30 hover:text-white hover:underline transition-colors duration-150"
+                  className="pointer-events-auto relative z-30 shrink-0 hover:text-white hover:underline transition-colors duration-150"
                 >
                   {active.campusShort}
                 </Link>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono text-[11px] text-white/65 underline decoration-white/25 underline-offset-4 group-hover/story:text-white">
+                <span aria-hidden="true" className="shrink-0">·</span>
+                <span className="shrink-0 font-mono text-[11px] text-white/65 underline decoration-white/25 underline-offset-4 group-hover/story:text-white">
                   {active.readTime}
                 </span>
-                <span aria-hidden="true">·</span>
-                <StoryViewCounter
-                  slug={active.slug}
-                  initialViews={active.views ?? 0}
-                  tone="dark-card"
-                />
+                <span aria-hidden="true" className="shrink-0">·</span>
+                <span className="shrink-0">
+                  <StoryViewCounter
+                    slug={active.slug}
+                    initialViews={active.views ?? 0}
+                    tone="dark-card"
+                  />
+                </span>
               </div>
             </div>
 
@@ -282,7 +272,7 @@ export default function StoriesCarousel({ stories = [] }) {
                     </span>
                   </div>
                   <Link
-                    href={`/campus/${featuredProduct.campusSlug}`}
+                    href={`/product/${featuredProduct.slug}`}
                     className="block truncate font-title text-[17px] font-bold tracking-[-0.02em] text-[#0B0C0E] hover:text-[#1D4ED8] transition-colors duration-150"
                   >
                     {featuredProduct.name}

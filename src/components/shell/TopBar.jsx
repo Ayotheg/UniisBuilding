@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -14,19 +14,31 @@ import {
 } from "@phosphor-icons/react";
 import SegmentedNav from "@/components/shell/SegmentedNav";
 import Avatar from "@/components/ui/Avatar";
+import UniBuildsLogo from "@/components/ui/UniBuildsLogo";
 import { useUserProfile } from "@/lib/userProfileStore";
+import { signInWithGoogle } from "@/lib/authClient";
 
 const DESKTOP_NAV = [
   { key: "discover", href: "/discover", label: "Discover", icon: Compass, iconOnly: true },
   { key: "campuses", href: "/campuses", label: "Campuses", icon: Buildings, iconOnly: true },
-  { key: "builders", href: "/discover#builders", label: "Builders", icon: UsersThree, iconOnly: true },
-  { key: "leaderboard", href: "/discover#leaderboard", label: "Leaderboard", icon: Trophy, iconOnly: true },
+  { key: "builders", href: "/builders", label: "Builders", icon: UsersThree, iconOnly: true },
+  { key: "leaderboard", href: "/leaderboard", label: "Leaderboard", icon: Trophy, iconOnly: true },
 ];
 
 export default function TopBar() {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
-  const { profile } = useUserProfile();
+  const [discoverVisits, setDiscoverVisits] = useState(1);
+  const prevPathRef = useRef(pathname);
+  const { profile, authenticated, hydrated } = useUserProfile();
+
+  // Replay the wordmark write-on animation every time the user enters /discover
+  useEffect(() => {
+    if (pathname === "/discover" && prevPathRef.current !== "/discover") {
+      setDiscoverVisits((n) => n + 1);
+    }
+    prevPathRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 6);
@@ -37,9 +49,13 @@ export default function TopBar() {
 
   const activeKey = pathname?.startsWith("/profile")
     ? "profile"
-    : pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
-      ? "campuses"
-      : "discover";
+    : pathname?.startsWith("/leaderboard")
+      ? "leaderboard"
+      : pathname?.startsWith("/campus")
+        ? "campuses"
+        : pathname?.startsWith("/builder")
+          ? "builders"
+          : "discover";
 
   return (
     <header
@@ -52,9 +68,20 @@ export default function TopBar() {
         {/* Left: Wordmark */}
         <Link
           href="/discover"
-          className="font-title text-[18px] md:text-[20px] font-bold tracking-[-0.025em] text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg"
+          aria-label="UniBuilds home"
+          onClick={() => {
+            if (pathname === "/discover") {
+              setDiscoverVisits((n) => n + 1);
+            }
+          }}
+          className="inline-flex items-center text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-lg"
         >
-          UniBuilds.
+          <UniBuildsLogo
+            className="block h-6 md:h-7 w-auto"
+            animate
+            replayKey={discoverVisits}
+            ariaHidden
+          />
         </Link>
 
         {/* Center: Desktop Icon-Only Segmented Pill Nav */}
@@ -66,14 +93,14 @@ export default function TopBar() {
           />
         </div>
 
-        {/* Right: Role-gated Admin/Editor icons + Submit CTA (desktop) + Avatar link to /profile */}
+        {/* Right: Desktop-only role-gated Admin/Editor & Submit icons + Avatar link to /profile */}
         <div className="flex items-center gap-2">
           {profile?.role === "admin" && (
             <Link
               href="/admin"
               aria-label="Admin moderation"
               title="Admin moderation"
-              className="group relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E8E8EC] bg-white text-[#0B0C0E] transition-colors duration-150 hover:bg-[#EFEFF2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+              className="group relative hidden md:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E8E8EC] bg-white text-[#0B0C0E] transition-colors duration-150 hover:bg-[#EFEFF2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
             >
               <ShieldCheck size={18} weight="duotone" />
               <span className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#0B0C0E] px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -87,9 +114,7 @@ export default function TopBar() {
               href="/admin/stories"
               aria-label="Editorial Studio"
               title="Editorial Studio"
-              className={`group relative items-center justify-center h-9 w-9 rounded-xl border border-[#E8E8EC] bg-white text-[#0B0C0E] transition-colors duration-150 hover:bg-[#EFEFF2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 ${
-                profile?.role === "admin" ? "hidden sm:inline-flex" : "inline-flex"
-              }`}
+              className="group relative hidden md:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E8E8EC] bg-white text-[#0B0C0E] transition-colors duration-150 hover:bg-[#EFEFF2] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
             >
               <PencilLine size={18} weight="duotone" />
               <span className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#0B0C0E] px-2 py-1 text-[11px] font-medium text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -110,20 +135,35 @@ export default function TopBar() {
             </span>
           </Link>
 
-          <Link
-            href="/profile"
-            aria-label="My Profile"
-            title="My Profile"
-            className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
-          >
-            <Avatar
-              src={profile.avatarUrl}
-              name={profile.name}
-              initials={profile.initials}
-              bg={profile.avatarBg}
-              size="sm"
+          {!hydrated ? (
+            <span
+              aria-hidden="true"
+              className="h-8 w-8 animate-pulse rounded-full bg-[#EFEFF2]"
             />
-          </Link>
+          ) : authenticated ? (
+            <Link
+              href="/profile"
+              aria-label="My Profile"
+              title="My Profile"
+              className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+            >
+              <Avatar
+                src={profile.avatarUrl}
+                name={profile.name}
+                initials={profile.initials}
+                bg={profile.avatarBg}
+                size="sm"
+              />
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => signInWithGoogle(pathname || "/discover")}
+              className="inline-flex h-9 items-center rounded-xl bg-[#0B0C0E] px-3.5 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+            >
+              Sign in
+            </button>
+          )}
         </div>
       </div>
     </header>

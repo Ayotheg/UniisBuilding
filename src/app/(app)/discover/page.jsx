@@ -86,20 +86,17 @@ export default async function DiscoverPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-12 px-4 py-8 sm:px-6 md:space-y-16 md:py-12 lg:px-8">
-      {/* 1. Top Stories */}
-      <StoriesCarousel stories={stories} />
+      {/* 1. Top Stories (capped at latest 5 on home) */}
+      <StoriesCarousel stories={stories.slice(0, 5)} />
 
-      {/* 2. Campus Leaderboard (Podium + Table) */}
-      <LeaderboardSection campuses={campuses} />
+      {/* 2. Campus Leaderboard (Top 5 preview on Discover; full list on /leaderboard) */}
+      <LeaderboardSection campuses={campuses} limit={5} />
 
       {/* 3. Top Shipped (App Store–style ranked 3-row paged chart) */}
       <section id="submit" className="scroll-mt-20 space-y-5">
         <SectionHeader
           title="Top shipped"
           subtitle="Ranked by student upvotes"
-          actionLabel="Submit product"
-          actionHref="/submit"
-          actionVariant="subtle"
         />
         <Suspense fallback={<TopShippedSkeleton />}>
           <TopShippedChart
@@ -115,8 +112,6 @@ export default async function DiscoverPage() {
         <SectionHeader
           title="Meet the builders"
           subtitle="Students shipping from lecture halls and hostels"
-          actionLabel="All campuses"
-          actionHref="/campuses"
         />
         <Suspense fallback={<BuildersSpotlightSkeleton />}>
           <BuildersSpotlight builders={builders} />

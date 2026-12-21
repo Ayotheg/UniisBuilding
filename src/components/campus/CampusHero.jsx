@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowLeft, PlusSquare } from "@phosphor-icons/react/dist/ssr";
+import { PlusSquare } from "@phosphor-icons/react/dist/ssr";
 import FitGlyph from "@/components/glyph/FitGlyph";
 import Pill from "@/components/ui/Pill";
+import BackButton from "@/components/ui/BackButton";
 import CampusStats from "@/components/campus/CampusStats";
 
 export default function CampusHero({ campus }) {
@@ -12,13 +13,7 @@ export default function CampusHero({ campus }) {
     <section className="space-y-6">
       {/* Top Action Row */}
       <div className="flex items-center justify-between gap-4">
-        <Link
-          href="/campuses"
-          className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-[14px] font-medium text-[#525866] transition-colors duration-150 hover:bg-[#EFEFF2] hover:text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-        >
-          <ArrowLeft size={16} weight="regular" />
-          <span>All campuses</span>
-        </Link>
+        <BackButton fallbackHref="/campuses" label="Back" />
 
         <Link
           href={`/submit?campus=${campus.slug}`}

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -13,16 +14,26 @@ import {
   WarningCircle,
   ClockCounterClockwise,
   Plus,
+  Star,
+  Trash,
 } from "@phosphor-icons/react";
 import SegmentedNav from "@/components/shell/SegmentedNav";
 import LogoTile from "@/components/ui/LogoTile";
+import Avatar from "@/components/ui/Avatar";
+import UniBuildsLogo from "@/components/ui/UniBuildsLogo";
 import {
   fetchAdminProducts,
   moderateAdminProduct,
+  deleteAdminProduct,
   fetchAdminCampuses,
   saveAdminCampus,
+  deleteAdminCampus,
   fetchAdminCommunities,
   moderateAdminCommunity,
+  deleteAdminCommunity,
+  toggleCommunityFooterFeatured,
+  fetchAdminBuilders,
+  toggleBuilderFeatured,
 } from "@/lib/adminProductsClient";
 import { signInWithGoogle } from "@/lib/authClient";
 
@@ -30,6 +41,7 @@ const SECTION_TABS = [
   { key: "products", label: "Products" },
   { key: "communities", label: "Communities" },
   { key: "campuses", label: "Universities" },
+  { key: "builders", label: "Builders" },
 ];
 
 const STATUS_TABS = [
@@ -49,11 +61,13 @@ const CAMPUS_COLORS = [
 ];
 
 export default function AdminModerationQueue() {
+  const router = useRouter();
   const [section, setSection] = useState("products"); // "products" | "communities" | "campuses"
   const [statusFilter, setStatusFilter] = useState("pending");
   const [products, setProducts] = useState([]);
   const [communities, setCommunities] = useState([]);
   const [campuses, setCampuses] = useState([]);
+  const [builders, setBuilders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState("loading"); // "loading" | "supabase" | "mock" | "unauthorized" | "forbidden"
   const [authMsg, setAuthMsg] = useState("");
@@ -66,8 +80,11 @@ export default function AdminModerationQueue() {
   const [campusCity, setCampusCity] = useState("");
   const [campusState, setCampusState] = useState("");
   const [campusTagline, setCampusTagline] = useState("");
+  const [campusLandmarks, setCampusLandmarks] = useState("");
   const [campusColor, setCampusColor] = useState("#1D4ED8");
   const [savingCampus, setSavingCampus] = useState(false);
+  const [editingLandmarksId, setEditingLandmarksId] = useState(null);
+  const [editingLandmarksValue, setEditingLandmarksValue] = useState("");
 
   const loadQueue = useCallback(async (tab) => {
     setLoading(true);
@@ -142,15 +159,70 @@ export default function AdminModerationQueue() {
     }
   }, []);
 
+  const loadBuilders = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetchAdminBuilders();
+      setMode(res.mode);
+      setBuilders(res.builders);
+    } catch (err) {
+      if (err?.status === 401) {
+        setMode("unauthorized");
+        setAuthMsg(err.message);
+      } else if (err?.status === 403) {
+        setMode("forbidden");
+        setAuthMsg(err.message);
+      } else {
+        setToast({
+          type: "err",
+          text: err?.message || "Failed to load builders",
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (toast?.type === "ok") {
+      router.refresh();
+    }
+  }, [toast, router]);
+
   useEffect(() => {
     if (section === "campuses") {
       loadCampuses();
     } else if (section === "communities") {
       loadCommunities(statusFilter);
+    } else if (section === "builders") {
+      loadBuilders();
     } else {
       loadQueue(statusFilter);
     }
-  }, [section, statusFilter, loadQueue, loadCampuses, loadCommunities]);
+  }, [section, statusFilter, loadQueue, loadCampuses, loadCommunities, loadBuilders]);
+
+  const handleToggleFeaturedBuilder = async (b) => {
+    setBusyId(b.id);
+    setToast(null);
+    try {
+      const next = !b.isFeatured;
+      await toggleBuilderFeatured(b.id, next);
+      setToast({
+        type: "ok",
+        text: next
+          ? `${b.name} pinned to Homepage "Meet the Builders".`
+          : `${b.name} unpinned from homepage spotlight.`,
+      });
+      await loadBuilders();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not update builder",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleModerateCommunity = async (comm, nextStatus) => {
     setBusyId(comm.id);
@@ -177,6 +249,83 @@ export default function AdminModerationQueue() {
     }
   };
 
+  const handleDeleteCommunity = async (comm) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Permanently delete community "${comm.name}"?`)
+    ) {
+      return;
+    }
+    setBusyId(comm.id);
+    setToast(null);
+    try {
+      await deleteAdminCommunity(comm.id);
+      setToast({
+        type: "ok",
+        text: `${comm.name} permanently deleted.`,
+      });
+      await loadCommunities(statusFilter);
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not delete community",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteCampus = async (campus) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        `Permanently delete ${campus.short} (${campus.name})?\n\nWARNING: This will also delete all products, communities, and stories linked to ${campus.short}.`
+      )
+    ) {
+      return;
+    }
+    setBusyId(campus.id);
+    setToast(null);
+    try {
+      await deleteAdminCampus(campus.id);
+      setToast({
+        type: "ok",
+        text: `${campus.short} permanently deleted.`,
+      });
+      await loadCampuses();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not delete university",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleToggleCommunityFooter = async (comm) => {
+    setBusyId(comm.id);
+    setToast(null);
+    try {
+      const next = !comm.is_footer_featured;
+      await toggleCommunityFooterFeatured(comm.id, next);
+      setToast({
+        type: "ok",
+        text: next
+          ? `${comm.name} is now featured in the global Footer as a partner.`
+          : `${comm.name} removed from the global Footer (still live on its campus page).`,
+      });
+      await loadCommunities(statusFilter);
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not update footer feature",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleCreateCampus = async (e) => {
     e.preventDefault();
     setToast(null);
@@ -195,6 +344,7 @@ export default function AdminModerationQueue() {
         city: campusCity.trim(),
         state: campusState.trim(),
         tagline: campusTagline.trim(),
+        landmarks: campusLandmarks.trim(),
         color: campusColor,
         isApproved: true,
       });
@@ -207,6 +357,7 @@ export default function AdminModerationQueue() {
       setCampusCity("");
       setCampusState("");
       setCampusTagline("");
+      setCampusLandmarks("");
       await loadCampuses();
     } catch (err) {
       setToast({
@@ -215,6 +366,31 @@ export default function AdminModerationQueue() {
       });
     } finally {
       setSavingCampus(false);
+    }
+  };
+
+  const handleSaveLandmarks = async (campus) => {
+    setBusyId(campus.id);
+    setToast(null);
+    try {
+      await saveAdminCampus({
+        id: campus.id,
+        landmarks: editingLandmarksValue,
+      });
+      setToast({
+        type: "ok",
+        text: `Updated landmarks for ${campus.short}.`,
+      });
+      setEditingLandmarksId(null);
+      setEditingLandmarksValue("");
+      await loadCampuses();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not save landmarks",
+      });
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -234,6 +410,32 @@ export default function AdminModerationQueue() {
       setToast({
         type: "err",
         text: err?.message || "Could not update university",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteProduct = async (product) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Permanently delete "${product.name}"? This cannot be undone.`)
+    ) {
+      return;
+    }
+    setBusyId(product.id);
+    setToast(null);
+    try {
+      await deleteAdminProduct(product.id);
+      setToast({
+        type: "ok",
+        text: `${product.name} permanently deleted.`,
+      });
+      await loadQueue(statusFilter);
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err?.message || "Could not delete product",
       });
     } finally {
       setBusyId(null);
@@ -322,9 +524,7 @@ export default function AdminModerationQueue() {
             >
               <ArrowLeft size={18} weight="regular" />
             </Link>
-            <span className="font-title text-[17px] font-bold tracking-[-0.02em] text-[#0B0C0E]">
-              UniBuilds.
-            </span>
+            <UniBuildsLogo className="block h-5 w-auto text-[#0B0C0E]" animate={false} />
             <span className="rounded-full bg-[#0B0C0E] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-white">
               Admin
             </span>
@@ -350,14 +550,18 @@ export default function AdminModerationQueue() {
                 ? "Universities"
                 : section === "communities"
                   ? "Campus communities"
-                  : "Product submissions"}
+                  : section === "builders"
+                    ? "Featured builders"
+                    : "Product submissions"}
             </h1>
             <p className="mt-0.5 text-[13.5px] text-[#6B7280]">
               {section === "campuses"
                 ? "Add new schools (like Babcock, UNIBEN, UNILORIN) or approve student campus requests."
                 : section === "communities"
                   ? "Verify and approve student tech clubs, GDG chapters, and campus hubs."
-                  : "Approve live campus products to publish them to the directory & leaderboard."}
+                  : section === "builders"
+                    ? "Pin top builders to the Homepage spotlight (max 8 shown; auto-fills by upvotes)."
+                    : "Approve live campus products to publish them to the directory & leaderboard."}
             </p>
           </div>
 
@@ -403,7 +607,90 @@ export default function AdminModerationQueue() {
         )}
 
         {/* Campuses Section: Add University Form + All Campuses List */}
-        {section === "campuses" ? (
+        {section === "builders" ? (
+          loading ? (
+            <div className="space-y-3">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="card-ring h-20 animate-pulse rounded-3xl bg-white"
+                />
+              ))}
+            </div>
+          ) : builders.length === 0 ? (
+            <div className="card-ring rounded-3xl bg-white px-6 py-14 text-center space-y-1.5">
+              <p className="font-title text-[17px] font-bold text-[#0B0C0E]">
+                No registered builders yet
+              </p>
+              <p className="text-[13.5px] text-[#6B7280]">
+                Builders appear here as soon as students sign in and ship products.
+              </p>
+            </div>
+          ) : (
+            <div className="card-ring divide-y divide-[#F0F1F4] overflow-hidden rounded-3xl bg-white">
+              {builders.map((b) => {
+                const isBusy = busyId === b.id;
+                return (
+                  <div
+                    key={b.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar
+                        src={b.avatarUrl}
+                        name={b.name}
+                        initials={b.initials}
+                        bg={b.avatarBg}
+                        size="md"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/builder/${b.handle}`}
+                            className="truncate font-title text-[15px] font-bold text-[#0B0C0E] hover:text-[#1D4ED8]"
+                          >
+                            {b.name}
+                          </Link>
+                          <span className="font-mono text-[11.5px] text-[#8C93A3]">
+                            @{b.handle}
+                          </span>
+                          {b.campusShort && (
+                            <span className="rounded-full bg-[#EFEFF2] px-2 py-0.5 text-[10.5px] font-medium text-[#525866]">
+                              {b.campusShort}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[12px] text-[#6B7280]">
+                          {b.productCount} live{" "}
+                          {b.productCount === 1 ? "product" : "products"} ·{" "}
+                          {b.upvotes} upvotes
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleToggleFeaturedBuilder(b)}
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[12.5px] font-medium transition-colors duration-150 disabled:opacity-50 cursor-pointer ${
+                        b.isFeatured
+                          ? "bg-[#0B0C0E] text-white hover:bg-[#1E2026]"
+                          : "card-ring bg-white text-[#3F4450] hover:bg-[#FAFAFC] hover:text-[#0B0C0E]"
+                      }`}
+                    >
+                      <Star
+                        size={14}
+                        weight={b.isFeatured ? "fill" : "regular"}
+                        className={b.isFeatured ? "text-[#FBBF24]" : ""}
+                      />
+                      <span>{b.isFeatured ? "Featured" : "Feature"}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : section === "campuses" ? (
           <div className="space-y-5">
             <form
               onSubmit={handleCreateCampus}
@@ -420,7 +707,7 @@ export default function AdminModerationQueue() {
                   placeholder="Full name (e.g. Babcock University)"
                   value={campusName}
                   onChange={(e) => setCampusName(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] sm:col-span-2 focus:border-[#0B0C0E] focus:outline-none"
+                  className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] sm:col-span-2 focus:border-[#0B0C0E] focus:outline-none"
                 />
                 <input
                   type="text"
@@ -429,7 +716,7 @@ export default function AdminModerationQueue() {
                   placeholder="Short (e.g. BU)"
                   value={campusShort}
                   onChange={(e) => setCampusShort(e.target.value.toUpperCase())}
-                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] font-semibold uppercase text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] font-semibold uppercase text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
                 />
               </div>
 
@@ -439,23 +726,31 @@ export default function AdminModerationQueue() {
                   placeholder="City (e.g. Ilishan-Remo)"
                   value={campusCity}
                   onChange={(e) => setCampusCity(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
                 />
                 <input
                   type="text"
                   placeholder="State (e.g. Ogun)"
                   value={campusState}
                   onChange={(e) => setCampusState(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
                 />
                 <input
                   type="text"
                   placeholder="Motto / tagline (optional)"
                   value={campusTagline}
                   onChange={(e) => setCampusTagline(e.target.value)}
-                  className="h-10 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                  className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
                 />
               </div>
+
+              <input
+                type="text"
+                placeholder="Campus landmarks / tags (optional, comma-separated: e.g. Obanla, South Gate, North Gate)"
+                value={campusLandmarks}
+                onChange={(e) => setCampusLandmarks(e.target.value)}
+                className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+              />
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <div className="flex items-center gap-2">
@@ -493,55 +788,114 @@ export default function AdminModerationQueue() {
             <div className="card-ring divide-y divide-[#F0F1F4] overflow-hidden rounded-3xl bg-white">
               {campuses.map((c) => {
                 const isBusy = busyId === c.id;
+                const isEditingTags = editingLandmarksId === c.id;
                 return (
                   <div
                     key={c.id || c.slug}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                    className="space-y-3 px-4 py-3.5 sm:px-5"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: c.color || "#0B0C0E" }}
-                        />
-                        <span className="font-glyph text-[15px] font-extrabold text-[#0B0C0E]">
-                          {c.short}
-                        </span>
-                        <span className="truncate text-[13.5px] font-medium text-[#3F4450]">
-                          {c.name}
-                        </span>
-                        {!c.is_approved && (
-                          <span className="rounded-full bg-[#1D4ED8]/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-[#1D4ED8]">
-                            Pending
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: c.color || "#0B0C0E" }}
+                          />
+                          <span className="font-glyph text-[15px] font-extrabold text-[#0B0C0E]">
+                            {c.short}
                           </span>
-                        )}
+                          <span className="truncate text-[13.5px] font-medium text-[#3F4450]">
+                            {c.name}
+                          </span>
+                          {!c.is_approved && (
+                            <span className="rounded-full bg-[#1D4ED8]/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-[#1D4ED8]">
+                              Pending
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[12px] text-[#8C93A3]">
+                          /campus/{c.slug} · {c.city}, {c.state}
+                          {Array.isArray(c.landmarks) && c.landmarks.length > 0
+                            ? ` · ${c.landmarks.join(", ")}`
+                            : ""}
+                        </p>
                       </div>
-                      <p className="mt-0.5 text-[12px] text-[#8C93A3]">
-                        /campus/{c.slug} · {c.city}, {c.state}
-                      </p>
-                    </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
-                      {c.is_approved ? (
-                        <Link
-                          href={`/campus/${c.slug}`}
-                          className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#F4F5F8] px-3 text-[12px] font-medium text-[#3F4450] hover:text-[#0B0C0E]"
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isEditingTags) {
+                              setEditingLandmarksId(null);
+                              setEditingLandmarksValue("");
+                            } else {
+                              setEditingLandmarksId(c.id);
+                              setEditingLandmarksValue(
+                                Array.isArray(c.landmarks)
+                                  ? c.landmarks.join(", ")
+                                  : ""
+                              );
+                            }
+                          }}
+                          className="card-ring inline-flex h-8 items-center rounded-xl bg-white px-2.5 text-[12px] font-medium text-[#525866] hover:bg-[#FAFAFC] hover:text-[#0B0C0E] cursor-pointer"
                         >
-                          <span>View</span>
-                          <ArrowUpRight size={13} weight="bold" />
-                        </Link>
-                      ) : (
+                          {isEditingTags ? "Cancel" : "Tags"}
+                        </button>
+
+                        {c.is_approved ? (
+                          <Link
+                            href={`/campus/${c.slug}`}
+                            className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#F4F5F8] px-3 text-[12px] font-medium text-[#3F4450] hover:text-[#0B0C0E]"
+                          >
+                            <span>View</span>
+                            <ArrowUpRight size={13} weight="bold" />
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleToggleCampus(c, true)}
+                            className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#059669] px-3 text-[12px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
+                          >
+                            <Check size={13} weight="bold" />
+                            <span>{isBusy ? "Approving…" : "Approve"}</span>
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => handleToggleCampus(c, true)}
-                          className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#059669] px-3 text-[12px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
+                          onClick={() => handleDeleteCampus(c)}
+                          aria-label={`Delete ${c.short}`}
+                          title={`Delete ${c.short}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.08] text-[#C83E4D] transition-colors duration-150 hover:bg-[#C83E4D]/15 disabled:opacity-50 cursor-pointer"
                         >
-                          <Check size={13} weight="bold" />
-                          <span>{isBusy ? "Approving…" : "Approve"}</span>
+                          <Trash size={14} weight="bold" />
                         </button>
-                      )}
+                      </div>
                     </div>
+
+                    {isEditingTags && (
+                      <div className="flex flex-col gap-2 rounded-2xl bg-[#F7F7F8] p-3 sm:flex-row sm:items-center">
+                        <input
+                          type="text"
+                          placeholder="Comma-separated tags (e.g. Obanla, South Gate, North Gate)"
+                          value={editingLandmarksValue}
+                          onChange={(e) =>
+                            setEditingLandmarksValue(e.target.value)
+                          }
+                          className="h-9 w-full min-w-0 flex-1 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleSaveLandmarks(c)}
+                          className="h-9 shrink-0 rounded-xl bg-[#0B0C0E] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#1E2026] disabled:opacity-50 cursor-pointer"
+                        >
+                          {isBusy ? "Saving…" : "Save tags"}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -593,12 +947,12 @@ export default function AdminModerationQueue() {
                             {comm.status}
                           </span>
                         </div>
-                        <p className="text-[12.5px] text-[#6B7280]">
-                          <strong className="font-semibold text-[#3F4450]">
+                        <p className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#6B7280]">
+                          <strong className="shrink-0 font-semibold text-[#3F4450]">
                             {comm.campuses?.short || "CAMPUS"}
-                          </strong>{" "}
-                          ·{" "}
-                          <span className="truncate font-mono text-[11.5px] text-[#8C93A3]">
+                          </strong>
+                          <span className="shrink-0">·</span>
+                          <span className="min-w-0 truncate font-mono text-[11.5px] text-[#8C93A3]">
                             {comm.url}
                           </span>
                         </p>
@@ -615,33 +969,73 @@ export default function AdminModerationQueue() {
                       </a>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#F0F1F4] pt-3">
-                      {comm.status !== "rejected" && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F1F4] pt-3">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() =>
-                            handleModerateCommunity(comm, "rejected")
-                          }
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-white px-3.5 text-[13px] font-medium text-[#C83E4D] hover:bg-[#C83E4D]/[0.06] disabled:opacity-50 cursor-pointer"
+                          onClick={() => handleDeleteCommunity(comm)}
+                          aria-label={`Delete ${comm.name}`}
+                          title="Permanently delete community"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.08] px-3 text-[12.5px] font-medium text-[#C83E4D] transition-colors duration-150 hover:bg-[#C83E4D]/15 disabled:opacity-50 cursor-pointer"
                         >
-                          <X size={14} weight="bold" />
-                          <span>Reject</span>
+                          <Trash size={14} weight="bold" />
+                          <span>Delete</span>
                         </button>
-                      )}
-                      {comm.status !== "approved" && (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            handleModerateCommunity(comm, "approved")
-                          }
-                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-[13px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
-                        >
-                          <Check size={14} weight="bold" />
-                          <span>{isBusy ? "Updating…" : "Approve & Publish"}</span>
-                        </button>
-                      )}
+
+                        {comm.status === "approved" && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleToggleCommunityFooter(comm)}
+                            className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[12.5px] font-medium transition-colors duration-150 disabled:opacity-50 cursor-pointer ${
+                              comm.is_footer_featured
+                                ? "bg-[#0B0C0E] text-white hover:bg-[#1E2026]"
+                                : "card-ring bg-white text-[#3F4450] hover:bg-[#FAFAFC] hover:text-[#0B0C0E]"
+                            }`}
+                          >
+                            <Star
+                              size={14}
+                              weight={comm.is_footer_featured ? "fill" : "regular"}
+                              className={comm.is_footer_featured ? "text-[#FBBF24]" : ""}
+                            />
+                            <span>
+                              {comm.is_footer_featured
+                                ? "In Footer"
+                                : "Feature in Footer"}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {comm.status !== "rejected" && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              handleModerateCommunity(comm, "rejected")
+                            }
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-white px-3.5 text-[13px] font-medium text-[#C83E4D] hover:bg-[#C83E4D]/[0.06] disabled:opacity-50 cursor-pointer"
+                          >
+                            <X size={14} weight="bold" />
+                            <span>Reject</span>
+                          </button>
+                        )}
+                        {comm.status !== "approved" && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              handleModerateCommunity(comm, "approved")
+                            }
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-[13px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
+                          >
+                            <Check size={14} weight="bold" />
+                            <span>{isBusy ? "Updating…" : "Approve & Publish"}</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </article>
                 );
@@ -762,42 +1156,56 @@ export default function AdminModerationQueue() {
                   </div>
 
                   {/* Action Footer */}
-                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#F0F1F4] pt-3.5">
-                    {product.status !== "pending" && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleModerate(product, "pending")}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#EFEFF2] px-3 text-[12.5px] font-medium text-[#3F4450] hover:text-[#0B0C0E] disabled:opacity-50 cursor-pointer"
-                      >
-                        <ClockCounterClockwise size={14} weight="regular" />
-                        <span>Move to pending</span>
-                      </button>
-                    )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F1F4] pt-3.5">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleDeleteProduct(product)}
+                      aria-label={`Delete ${product.name}`}
+                      title="Permanently delete product"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.08] px-3 text-[12.5px] font-medium text-[#C83E4D] transition-colors duration-150 hover:bg-[#C83E4D]/15 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Trash size={14} weight="bold" />
+                      <span>Delete</span>
+                    </button>
 
-                    {product.status !== "rejected" && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleModerate(product, "rejected")}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-white px-3.5 text-[13px] font-medium text-[#C83E4D] hover:bg-[#C83E4D]/[0.06] disabled:opacity-50 cursor-pointer"
-                      >
-                        <X size={14} weight="bold" />
-                        <span>Reject</span>
-                      </button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {product.status !== "pending" && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleModerate(product, "pending")}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#EFEFF2] px-3 text-[12.5px] font-medium text-[#3F4450] hover:text-[#0B0C0E] disabled:opacity-50 cursor-pointer"
+                        >
+                          <ClockCounterClockwise size={14} weight="regular" />
+                          <span>Move to pending</span>
+                        </button>
+                      )}
 
-                    {product.status !== "approved" && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleModerate(product, "approved")}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-[13px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
-                      >
-                        <Check size={14} weight="bold" />
-                        <span>{isBusy ? "Updating…" : "Approve & Publish"}</span>
-                      </button>
-                    )}
+                      {product.status !== "rejected" && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleModerate(product, "rejected")}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C83E4D]/25 bg-white px-3.5 text-[13px] font-medium text-[#C83E4D] hover:bg-[#C83E4D]/[0.06] disabled:opacity-50 cursor-pointer"
+                        >
+                          <X size={14} weight="bold" />
+                          <span>Reject</span>
+                        </button>
+                      )}
+
+                      {product.status !== "approved" && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleModerate(product, "approved")}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-[13px] font-semibold text-white hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
+                        >
+                          <Check size={14} weight="bold" />
+                          <span>{isBusy ? "Updating…" : "Approve & Publish"}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </article>
               );

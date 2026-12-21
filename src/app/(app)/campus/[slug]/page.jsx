@@ -13,6 +13,7 @@ import CampusEcosystem from "@/components/campus/CampusEcosystem";
 
 export async function generateStaticParams() {
   const campuses = await getCampuses();
+  if (!campuses.length) return [{ slug: "__placeholder__" }];
   return campuses.map((campus) => ({ slug: campus.slug }));
 }
 

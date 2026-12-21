@@ -1,8 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowFatUp } from "@phosphor-icons/react";
-import { useUserProfile } from "@/lib/userProfileStore";
+import { fetchUserProfile, useUserProfile } from "@/lib/userProfileStore";
+import { signInWithGoogle } from "@/lib/authClient";
+import {
+  friendlyErrorMessage,
+  isBrowserOffline,
+  showToast,
+} from "@/lib/toast";
+
+const UPVOTE_SYNC_EVENT = "unibuilds:upvote-synced";
 
 export default function UpvoteButton({
   initialCount,
@@ -10,6 +19,7 @@ export default function UpvoteButton({
   productName = "product",
   compact = false,
 }) {
+  const router = useRouter();
   const { profile, authenticated } = useUserProfile();
   const serverInitiallyUpvoted = Boolean(
     authenticated &&
@@ -17,30 +27,65 @@ export default function UpvoteButton({
       profile?.upvotedProductSlugs?.includes(productSlug)
   );
 
-  // Local override once user interacts (null = follow server/initial state)
   const [override, setOverride] = useState(null);
   const [pending, setPending] = useState(false);
   const [popKey, setPopKey] = useState(0);
 
+  // Keep sibling UpvoteButtons for the same product instantaneously synced
+  useEffect(() => {
+    if (!productSlug) return;
+    const onSynced = (e) => {
+      if (e.detail?.slug === productSlug) {
+        setOverride({
+          upvoted: Boolean(e.detail.upvoted),
+          count: e.detail.count,
+        });
+      }
+    };
+    window.addEventListener(UPVOTE_SYNC_EVENT, onSynced);
+    return () => window.removeEventListener(UPVOTE_SYNC_EVENT, onSynced);
+  }, [productSlug]);
+
   const upvoted = override ? override.upvoted : serverInitiallyUpvoted;
-  const count = override
-    ? override.count
-    : initialCount;
+  const count = override ? override.count : initialCount;
+
+  const broadcastSync = (nextUpvoted, nextCount) => {
+    if (typeof window === "undefined" || !productSlug) return;
+    window.dispatchEvent(
+      new CustomEvent(UPVOTE_SYNC_EVENT, {
+        detail: { slug: productSlug, upvoted: nextUpvoted, count: nextCount },
+      })
+    );
+  };
 
   const handleToggle = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (pending) return;
+    if (pending || !productSlug) return;
+
+    if (isBrowserOffline()) {
+      showToast("You're offline", "error");
+      return;
+    }
+
+    // Require real sign-in instead of applying a fake local upvote
+    if (!authenticated) {
+      try {
+        await signInWithGoogle(
+          typeof window !== "undefined" ? window.location.pathname : "/discover"
+        );
+      } catch {
+        // Ignore
+      }
+      return;
+    }
 
     const nextUpvoted = !upvoted;
     const optimisticCount = Math.max(0, count + (nextUpvoted ? 1 : -1));
     const previousOverride = override;
     setOverride({ upvoted: nextUpvoted, count: optimisticCount });
+    broadcastSync(nextUpvoted, optimisticCount);
     setPopKey((k) => k + 1);
-
-    if (!authenticated || !productSlug) {
-      return;
-    }
 
     setPending(true);
     try {
@@ -52,17 +97,43 @@ export default function UpvoteButton({
         }
       );
 
-      if (!res.ok) {
+      if (res.status === 401) {
         setOverride(previousOverride);
+        broadcastSync(
+          previousOverride ? previousOverride.upvoted : serverInitiallyUpvoted,
+          previousOverride ? previousOverride.count : initialCount
+        );
+        await signInWithGoogle(
+          typeof window !== "undefined" ? window.location.pathname : "/discover"
+        );
+        return;
+      }
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setOverride(previousOverride);
+        broadcastSync(
+          previousOverride ? previousOverride.upvoted : serverInitiallyUpvoted,
+          previousOverride ? previousOverride.count : initialCount
+        );
+        showToast(errData?.error || "Upvote failed", "error");
         return;
       }
 
       const data = await res.json();
       if (typeof data?.upvotes === "number") {
         setOverride({ upvoted: Boolean(data.upvoted), count: data.upvotes });
+        broadcastSync(Boolean(data.upvoted), data.upvotes);
       }
-    } catch {
+      fetchUserProfile({ force: true }).catch(() => {});
+      router.refresh();
+    } catch (err) {
       setOverride(previousOverride);
+      broadcastSync(
+        previousOverride ? previousOverride.upvoted : serverInitiallyUpvoted,
+        previousOverride ? previousOverride.count : initialCount
+      );
+      showToast(friendlyErrorMessage(err, "Upvote failed"), "error");
     } finally {
       setPending(false);
     }

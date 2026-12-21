@@ -29,11 +29,9 @@ export default function SegmentedNav({
         setIndicator((prev) => ({ ...prev, ready: false }));
         return;
       }
-      const cRect = container.getBoundingClientRect();
-      const iRect = activeEl.getBoundingClientRect();
       setIndicator({
-        left: iRect.left - cRect.left,
-        width: iRect.width,
+        left: activeEl.offsetLeft,
+        width: activeEl.offsetWidth,
         ready: true,
       });
     };
@@ -44,12 +42,16 @@ export default function SegmentedNav({
     return () => obs.disconnect();
   }, [activeKey, items]);
 
+  const hasIconOnly = items.some((i) => Boolean(i.icon && i.iconOnly));
+
   return (
     <div
       ref={containerRef}
       role={onChange ? "tablist" : "navigation"}
       aria-label={ariaLabel}
-      className={`relative inline-flex items-center rounded-xl bg-[#EFEFF2] p-1 ${className}`}
+      className={`relative inline-flex max-w-full items-center rounded-xl bg-[#EFEFF2] p-1 ${
+        hasIconOnly ? "" : "overflow-x-auto no-scrollbar"
+      } ${className}`}
     >
       {/* Sliding active pill */}
       {indicator.ready && (
@@ -68,7 +70,7 @@ export default function SegmentedNav({
         const isActive = key === activeKey;
         const Icon = item.icon || null;
         const iconOnly = Boolean(Icon && item.iconOnly);
-        const baseClasses = `group relative z-10 inline-flex items-center justify-center rounded-[9px] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+        const baseClasses = `group relative z-10 inline-flex shrink-0 whitespace-nowrap items-center justify-center rounded-[9px] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
           iconOnly
             ? "h-9 w-11"
             : "px-3.5 py-1.5 text-[13.5px] font-medium"

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowUpRight, CATEGORY_ICONS } from "@/lib/icons";
 import { Wrench } from "@phosphor-icons/react/dist/ssr";
 import UpvoteButton from "@/components/ui/UpvoteButton";
@@ -95,11 +96,9 @@ export default function ProductPocketCard({ product }) {
         </a>
       </div>
 
-      {/* Center Stage: Samsung Squircle with Curved Pocket & Peeking Logo */}
-      <a
-        href={product.url}
-        target="_blank"
-        rel="noopener noreferrer"
+      {/* Center Stage: Samsung Squircle with Curved Pocket & Peeking Logo — opens /product/[slug] */}
+      <Link
+        href={`/product/${product.slug}`}
         className="my-3.5 flex justify-center focus:outline-none"
         tabIndex={-1}
       >
@@ -109,20 +108,18 @@ export default function ProductPocketCard({ product }) {
           category={product.category}
           darkLogoWell={product.darkLogoWell}
         />
-      </a>
+      </Link>
 
       {/* Clean, Tight Hierarchy at Bottom: Title -> 1-line Tagline -> Compact Upvote */}
       <div className="space-y-2.5">
         <div className="space-y-0.5">
           <h3 className="truncate font-title text-[14.5px] sm:text-[15.5px] font-bold tracking-[-0.02em] text-[#0B0C0E] group-hover:text-[#1D4ED8] transition-colors duration-150">
-            <a
-              href={product.url}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href={`/product/${product.slug}`}
               className="focus:outline-none focus-visible:underline"
             >
               {product.name}
-            </a>
+            </Link>
           </h3>
           <p className="line-clamp-1 text-[12px] text-[#6B7280]">
             {product.tagline}

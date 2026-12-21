@@ -138,7 +138,7 @@ export default function CategoryFilter({
             style={{
               paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.25rem)",
             }}
-            className="w-full max-w-lg max-h-[56vh] overflow-y-auto rounded-t-3xl bg-white px-5 pt-3.5 shadow-2xl sm:rounded-3xl sm:pb-5"
+            className="w-full max-w-lg max-h-[56dvh] overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-3xl bg-white px-5 pt-3.5 shadow-2xl sm:rounded-3xl sm:pb-5"
           >
             {/* Subtle grab handle */}
             <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-[#E2E4E9]" />

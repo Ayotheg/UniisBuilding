@@ -1,3 +1,5 @@
+import { sendWelcomeEmail } from "@/backend/services/resend.service";
+
 const AVATAR_PRESETS = [
   "futa-hoodie",
   "emerald-crew",
@@ -34,7 +36,8 @@ const BASE_BUILDER_SELECT = `
   notify_weekly_digest
 `;
 
-const FULL_BUILDER_SELECT = `${BASE_BUILDER_SELECT}, avatar_url`;
+const FULL_BUILDER_SELECT = `${BASE_BUILDER_SELECT}, avatar_url, x_handle, github_handle, linkedin_url, website_url`;
+const AVATAR_ONLY_BUILDER_SELECT = `${BASE_BUILDER_SELECT}, avatar_url`;
 
 function deterministicIndex(str, mod) {
   let hash = 0;
@@ -74,9 +77,17 @@ export function extractGoogleAvatarUrl(user) {
   return null;
 }
 
-function isMissingAvatarUrlColumnError(err) {
+function isMissingExtendedColumnError(err) {
   const msg = String(err?.message || "").toLowerCase();
-  return msg.includes("avatar_url");
+  return (
+    err?.code === "42501" ||
+    msg.includes("permission denied") ||
+    msg.includes("avatar_url") ||
+    msg.includes("x_handle") ||
+    msg.includes("github_handle") ||
+    msg.includes("linkedin_url") ||
+    msg.includes("website_url")
+  );
 }
 
 function mapBuilderToProfile(builder, user, campusSlug, stats) {
@@ -94,6 +105,10 @@ function mapBuilderToProfile(builder, user, campusSlug, stats) {
     campusSlug: campusSlug || null,
     customCampusRequest: builder.custom_campus_request || null,
     quote: builder.quote || "",
+    xHandle: builder.x_handle || "",
+    githubHandle: builder.github_handle || "",
+    linkedinUrl: builder.linkedin_url || "",
+    websiteUrl: builder.website_url || "",
     publicProfile: Boolean(builder.public_profile),
     notifications: {
       upvotes: Boolean(builder.notify_upvotes),
@@ -122,32 +137,41 @@ export async function provisionBuilderForUser(supabase, user) {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  // Safe fallback if migration 0007 (`avatar_url`) hasn't been executed yet
-  if (fetchErr && isMissingAvatarUrlColumnError(fetchErr)) {
-    supportsAvatarUrlCol = false;
-    const retry = await supabase
+  // Safe fallbacks if migrations 0007 or 0008 haven't been executed yet
+  let activeSelect = FULL_BUILDER_SELECT;
+  if (fetchErr && isMissingExtendedColumnError(fetchErr)) {
+    activeSelect = AVATAR_ONLY_BUILDER_SELECT;
+    const retry1 = await supabase
       .from("builders")
-      .select(BASE_BUILDER_SELECT)
+      .select(activeSelect)
       .eq("user_id", user.id)
       .maybeSingle();
-    existing = retry.data;
-    fetchErr = retry.error;
+    existing = retry1.data;
+    fetchErr = retry1.error;
+
+    if (fetchErr && isMissingExtendedColumnError(fetchErr)) {
+      supportsAvatarUrlCol = false;
+      activeSelect = BASE_BUILDER_SELECT;
+      const retry2 = await supabase
+        .from("builders")
+        .select(activeSelect)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      existing = retry2.data;
+      fetchErr = retry2.error;
+    }
   }
 
   if (fetchErr) throw fetchErr;
 
   if (existing) {
-    // Keep stored Google profile photo synced if column exists
-    if (
-      supportsAvatarUrlCol &&
-      googleAvatarUrl &&
-      existing.avatar_url !== googleAvatarUrl
-    ) {
+    // Only backfill Google profile photo when builder hasn't set a custom photo yet
+    if (supportsAvatarUrlCol && googleAvatarUrl && !existing.avatar_url) {
       const { data: synced } = await supabase
         .from("builders")
         .update({ avatar_url: googleAvatarUrl })
         .eq("id", existing.id)
-        .select(FULL_BUILDER_SELECT)
+        .select(activeSelect)
         .maybeSingle();
       if (synced) return synced;
       return { ...existing, avatar_url: googleAvatarUrl };
@@ -185,14 +209,13 @@ export async function provisionBuilderForUser(supabase, user) {
       avatar_bg: avatarBg,
       role: "student",
       campus_id: null,
+      notify_weekly_digest: false,
       ...(supportsAvatarUrlCol && googleAvatarUrl
         ? { avatar_url: googleAvatarUrl }
         : {}),
     };
 
-    const selectCols = supportsAvatarUrlCol
-      ? FULL_BUILDER_SELECT
-      : BASE_BUILDER_SELECT;
+    const selectCols = activeSelect;
 
     const { data: inserted, error: insertErr } = await supabase
       .from("builders")
@@ -201,14 +224,17 @@ export async function provisionBuilderForUser(supabase, user) {
       .single();
 
     if (!insertErr) {
+      // Await welcome email before Vercel freezes the serverless response
+      await sendWelcomeEmail({ email, name: displayName }).catch(() => {});
       return {
         ...inserted,
         avatar_url: inserted.avatar_url || googleAvatarUrl || null,
       };
     }
 
-    if (supportsAvatarUrlCol && isMissingAvatarUrlColumnError(insertErr)) {
+    if (supportsAvatarUrlCol && isMissingExtendedColumnError(insertErr)) {
       supportsAvatarUrlCol = false;
+      activeSelect = BASE_BUILDER_SELECT;
       attempt -= 1;
       continue;
     }
@@ -241,7 +267,7 @@ export async function provisionBuilderForUser(supabase, user) {
 export async function getBuilderProfilePayload(supabase, user) {
   const builder = await provisionBuilderForUser(supabase, user);
 
-  const [campusRes, productsCountRes, upvotesRes] = await Promise.all([
+  const [campusRes, ownProductsRes, collabProductsRes, upvotesRes] = await Promise.all([
     builder.campus_id
       ? supabase
           .from("campuses")
@@ -251,20 +277,35 @@ export async function getBuilderProfilePayload(supabase, user) {
       : Promise.resolve({ data: null, error: null }),
     supabase
       .from("products")
-      .select("id", { count: "exact", head: true })
-      .eq("submitted_by", builder.id),
+      .select("id")
+      .eq("submitted_by", builder.id)
+      .eq("status", "approved"),
+    supabase
+      .from("product_collaborators")
+      .select("product_id, products!inner(id, status)")
+      .eq("builder_id", builder.id)
+      .eq("products.status", "approved"),
     supabase
       .from("upvotes")
       .select("product_id, products(slug)")
       .eq("builder_id", builder.id),
   ]);
 
+  const uniqueProductIds = new Set(
+    (ownProductsRes.data || []).map((p) => p.id)
+  );
+  if (!collabProductsRes.error) {
+    for (const c of collabProductsRes.data || []) {
+      if (c.product_id) uniqueProductIds.add(c.product_id);
+    }
+  }
+
   const upvotedProductSlugs = (upvotesRes.data || [])
     .map((u) => u.products?.slug)
     .filter(Boolean);
 
   return mapBuilderToProfile(builder, user, campusRes.data?.slug || null, {
-    submittedCount: productsCountRes.count ?? 0,
+    submittedCount: uniqueProductIds.size,
     upvotedCount: upvotedProductSlugs.length,
     upvotedProductSlugs,
   });
@@ -287,8 +328,45 @@ export async function updateBuilderProfile(supabase, user, patch) {
     affectsPublicDirectory = true;
   }
 
+  if ("avatarUrl" in patch) {
+    if (patch.avatarUrl === null || patch.avatarUrl === "") {
+      // Reset back to Google Auth photo
+      updates.avatar_url = extractGoogleAvatarUrl(user);
+    } else if (
+      typeof patch.avatarUrl === "string" &&
+      /^https?:\/\//i.test(patch.avatarUrl.trim())
+    ) {
+      updates.avatar_url = patch.avatarUrl.trim().slice(0, 500);
+    }
+    affectsPublicDirectory = true;
+  }
+
   if (typeof patch.quote === "string") {
     updates.quote = patch.quote.trim().slice(0, 240) || null;
+    affectsPublicDirectory = true;
+  }
+
+  if (typeof patch.xHandle === "string") {
+    updates.x_handle =
+      patch.xHandle.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, "").split("/")[0].slice(0, 40) || null;
+    affectsPublicDirectory = true;
+  }
+
+  if (typeof patch.githubHandle === "string") {
+    updates.github_handle =
+      patch.githubHandle.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?github\.com\//i, "").split("/")[0].slice(0, 40) || null;
+    affectsPublicDirectory = true;
+  }
+
+  if (typeof patch.linkedinUrl === "string") {
+    const rawLi = patch.linkedinUrl.trim().slice(0, 160);
+    updates.linkedin_url = rawLi || null;
+    affectsPublicDirectory = true;
+  }
+
+  if (typeof patch.websiteUrl === "string") {
+    const rawWeb = patch.websiteUrl.trim().slice(0, 160);
+    updates.website_url = rawWeb || null;
     affectsPublicDirectory = true;
   }
 
@@ -336,10 +414,28 @@ export async function updateBuilderProfile(supabase, user, patch) {
   }
 
   if (Object.keys(updates).length > 0) {
-    const { error: updateErr } = await supabase
+    let { error: updateErr } = await supabase
       .from("builders")
       .update(updates)
       .eq("user_id", user.id);
+
+    // Graceful retry without social handle columns if migration 0008 hasn't been run yet
+    if (updateErr && isMissingExtendedColumnError(updateErr)) {
+      const safeUpdates = { ...updates };
+      delete safeUpdates.x_handle;
+      delete safeUpdates.github_handle;
+      delete safeUpdates.linkedin_url;
+      delete safeUpdates.website_url;
+      if (Object.keys(safeUpdates).length > 0) {
+        const retry = await supabase
+          .from("builders")
+          .update(safeUpdates)
+          .eq("user_id", user.id);
+        updateErr = retry.error;
+      } else {
+        updateErr = null;
+      }
+    }
 
     if (updateErr) throw updateErr;
   }

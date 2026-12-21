@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function ProfilePage() {
   return (
-    <div className="min-h-screen bg-[#F7F7F8] text-[#0B0C0E] pb-24 md:pb-10">
+    <div className="min-h-screen overflow-x-clip bg-[#F7F7F8] text-[#0B0C0E] pb-24 md:pb-10">
       <ProfileView />
       <MobileDock />
     </div>

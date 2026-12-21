@@ -7,7 +7,7 @@ import LogoTile from "@/components/ui/LogoTile";
 export default function BuilderCard({ builder }) {
   return (
     <Link
-      href={`/campus/${builder.campusSlug}`}
+      href={`/builder/${builder.handle}`}
       className="card-ring group flex min-w-[280px] snap-start flex-col justify-between rounded-2xl bg-white p-5 transition-all duration-150 hover:-translate-y-0.5 hover:border-[#E2E4E9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] sm:min-w-0"
     >
       <div>

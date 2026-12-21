@@ -150,6 +150,30 @@ export async function moderateAdminProduct(id, nextStatus) {
   return { mode: "supabase", product: data.product };
 }
 
+export async function deleteAdminProduct(id) {
+  const res = await fetch(`/api/admin/products/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+  });
+
+  if (res.status === 503) {
+    const remaining = readLocalMockQueue().filter((item) => item.id !== id);
+    try {
+      window.localStorage.setItem(LOCAL_MOD_KEY, JSON.stringify(remaining));
+    } catch {
+      // Ignore
+    }
+    return { mode: "mock", deleted: true };
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || "Failed to delete product");
+  }
+
+  return { mode: "supabase", deleted: true };
+}
+
 export async function fetchAdminCampuses() {
   const res = await fetch("/api/admin/campuses", {
     method: "GET",
@@ -223,6 +247,31 @@ export async function saveAdminCampus(payload) {
   return { mode: "supabase", campus: data.campus };
 }
 
+export async function deleteAdminCampus(id) {
+  const res = await fetch("/api/admin/campuses", {
+    method: "DELETE",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+
+  if (res.status === 503) {
+    const remaining = readLocalMockCampuses().filter((c) => c.id !== id);
+    try {
+      window.localStorage.setItem(LOCAL_CAMPUSES_KEY, JSON.stringify(remaining));
+    } catch {
+      // Ignore
+    }
+    return { mode: "mock", deleted: true };
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || "Failed to delete university");
+  }
+  return { mode: "supabase", deleted: true };
+}
+
 export async function fetchAdminCommunities(status = "pending") {
   const res = await fetch(
     `/api/admin/communities?status=${encodeURIComponent(status)}`,
@@ -284,4 +333,95 @@ export async function moderateAdminCommunity(id, nextStatus) {
   }
 
   return { mode: "supabase", community: data.community };
+}
+
+export async function deleteAdminCommunity(id) {
+  const res = await fetch("/api/admin/communities", {
+    method: "DELETE",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+
+  if (res.status === 503) {
+    const remaining = readLocalMockCommunities().filter((c) => c.id !== id);
+    try {
+      window.localStorage.setItem(
+        LOCAL_COMMUNITIES_KEY,
+        JSON.stringify(remaining)
+      );
+    } catch {
+      // Ignore
+    }
+    return { mode: "mock", deleted: true };
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || "Failed to delete community");
+  }
+  return { mode: "supabase", deleted: true };
+}
+
+export async function toggleCommunityFooterFeatured(id, isFooterFeatured) {
+  const res = await fetch("/api/admin/communities", {
+    method: "PATCH",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, isFooterFeatured }),
+  });
+
+  if (res.status === 503) {
+    return {
+      mode: "mock",
+      community: { id, is_footer_featured: isFooterFeatured },
+    };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || "Failed to update footer feature");
+  }
+
+  return { mode: "supabase", community: data.community };
+}
+
+export async function fetchAdminBuilders() {
+  const res = await fetch("/api/admin/builders", {
+    method: "GET",
+    credentials: "same-origin",
+  });
+
+  if (res.status === 503) {
+    return { mode: "mock", builders: [] };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data?.error || "Unable to fetch builders");
+    err.status = res.status;
+    throw err;
+  }
+
+  return { mode: "supabase", builders: data.builders || [] };
+}
+
+export async function toggleBuilderFeatured(id, isFeatured) {
+  const res = await fetch("/api/admin/builders", {
+    method: "PATCH",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, isFeatured }),
+  });
+
+  if (res.status === 503) {
+    return { mode: "mock", builder: { id, is_featured: isFeatured } };
+  }
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || "Failed to update builder");
+  }
+
+  return { mode: "supabase", builder: data.builder };
 }

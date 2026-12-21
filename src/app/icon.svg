@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Monochrome Architectural Squircle -->
+  <rect width="64" height="64" rx="16" fill="#0B0C0E" />
+  <rect x="1" y="1" width="62" height="62" rx="15" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="2" />
+
+  <!-- Architectural "U" Built from Precision Blocks -->
+  <!-- Left pillar + curved base -->
+  <path
+    d="M17 17H26V35.5C26 39.09 28.91 42 32.5 42C36.09 42 39 39.09 39 35.5V29H48V35.5C48 44.06 41.06 51 32.5 51C23.94 51 17 44.06 17 35.5V17Z"
+    fill="#FFFFFF"
+  />
+
+  <!-- Top-Right "Shipped / Launched" Cobalt Building Block -->
+  <rect x="39" y="14" width="11" height="11" rx="3" fill="#2563EB" />
+</svg>

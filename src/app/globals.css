@@ -40,6 +40,25 @@ html,
 body {
   background: var(--surface-app);
   color: var(--ink-primary);
+  overflow-x: clip;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+
+/* Prevent mobile browsers (iOS Safari / mobile WebKit) from auto-zooming on form focus.
+   Browsers trigger zoom whenever an input/textarea/select has font-size < 16px.
+   Unlayered so it safely overrides utility text-sm / text-[13px] on mobile while keeping
+   desktop form typography compact. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  textarea:not(.font-title),
+  select {
+    font-size: 16px;
+  }
 }
 
 .tabular-nums {
@@ -111,6 +130,19 @@ body {
   }
 }
 
+@keyframes writeOn {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fillIn {
+  to {
+    fill-opacity: 1;
+    stroke-opacity: 0;
+  }
+}
+
 @layer components {
   /* ==========================================================================
      Shared Surface & Utility Primitives
@@ -164,6 +196,14 @@ body {
     .animate-count-pop {
       animation: none;
     }
+
+    .unibuilds-logo-path {
+      animation: none !important;
+      stroke-dashoffset: 0 !important;
+      stroke-opacity: 0 !important;
+      fill-opacity: 1 !important;
+      opacity: 1 !important;
+    }
   }
 
   /* ==========================================================================
@@ -173,6 +213,7 @@ body {
     color: #3f4450;
     font-size: 16.5px;
     line-height: 1.75;
+    overflow-wrap: break-word;
   }
 
   .story-prose p {
@@ -211,6 +252,7 @@ body {
     color: #1d4ed8;
     text-decoration: underline;
     text-underline-offset: 3px;
+    overflow-wrap: anywhere;
   }
 
   .story-prose ul,
@@ -257,6 +299,24 @@ body {
     color: #0b0c0e;
     padding: 0.15em 0.4em;
     border-radius: 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .story-prose pre {
+    overflow-x: auto;
+    max-width: 100%;
+    padding: 1rem 1.15rem;
+    border-radius: 14px;
+    background: #111214;
+    color: #f7f7f8;
+    margin: 1.35em 0;
+  }
+
+  .story-prose pre code {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    overflow-wrap: normal;
   }
 
   .story-prose hr {

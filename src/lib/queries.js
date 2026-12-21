@@ -5,9 +5,12 @@ import { BUILDERS } from "@/data/builders";
 import { STORIES } from "@/data/stories";
 import { isSupabaseConfigured } from "@/backend/supabase/config";
 import {
+  fetchAllBuilders,
+  fetchBuilderByHandle,
   fetchBuilders,
   fetchCampusBySlug,
   fetchCampuses,
+  fetchFooterCommunities,
   fetchLeaderboard,
   fetchProducts,
   fetchProductsByCampus,
@@ -97,6 +100,13 @@ function getMockBuilders(campusSlug = null) {
   }));
 }
 
+function getMockBuilderByHandle(handle) {
+  if (!handle) return null;
+  const lower = handle.toLowerCase();
+  const all = getMockBuilders();
+  return all.find((b) => b.handle.toLowerCase() === lower) || null;
+}
+
 function getMockStories() {
   const productMap = Object.fromEntries(PRODUCTS.map((p) => [p.slug, p]));
   const campusMap = Object.fromEntries(CAMPUSES.map((c) => [c.slug, c]));
@@ -136,17 +146,28 @@ async function withFallback(liveFn, mockFn, label) {
 
 // ---- Exported Public Directory Queries ----
 
-export async function getCampuses() {
+export async function getFooterCommunities() {
   "use cache";
   cacheLife("minutes");
   cacheTag("directory");
+  return withFallback(
+    fetchFooterCommunities,
+    () => [],
+    "getFooterCommunities"
+  );
+}
+
+export async function getCampuses() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory", "leaderboard");
   return withFallback(fetchCampuses, getMockCampuses, "getCampuses");
 }
 
 export async function getCampus(slug) {
   "use cache";
   cacheLife("minutes");
-  cacheTag("directory");
+  cacheTag("directory", "leaderboard");
   return withFallback(
     () => fetchCampusBySlug(slug),
     () => getMockCampus(slug),
@@ -157,7 +178,7 @@ export async function getCampus(slug) {
 export async function getLeaderboard(metric = "products") {
   "use cache";
   cacheLife("minutes");
-  cacheTag("directory");
+  cacheTag("directory", "leaderboard");
   return withFallback(
     () => fetchLeaderboard(metric),
     () => getMockLeaderboard(metric),
@@ -168,14 +189,22 @@ export async function getLeaderboard(metric = "products") {
 export async function getProducts() {
   "use cache";
   cacheLife("minutes");
-  cacheTag("directory");
+  cacheTag("directory", "products");
   return withFallback(fetchProducts, getMockProducts, "getProducts");
+}
+
+export async function getProductBySlug(slug) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory", "products");
+  const products = await getProducts();
+  return products.find((p) => p.slug === slug) || null;
 }
 
 export async function getProductsByCampus(slug, category = null) {
   "use cache";
   cacheLife("minutes");
-  cacheTag("directory");
+  cacheTag("directory", "products");
   return withFallback(
     () => fetchProductsByCampus(slug, category),
     () => getMockProductsByCampus(slug, category),
@@ -186,7 +215,7 @@ export async function getProductsByCampus(slug, category = null) {
 export async function getCampusCategoryCounts(slug) {
   "use cache";
   cacheLife("minutes");
-  cacheTag("directory");
+  cacheTag("directory", "products");
   const campusProducts = await getProductsByCampus(slug);
   return CATEGORIES.map((cat) => ({
     ...cat,
@@ -197,7 +226,7 @@ export async function getCampusCategoryCounts(slug) {
 export async function getBuilders(campusSlug = null) {
   "use cache";
   cacheLife("minutes");
-  cacheTag("directory");
+  cacheTag("directory", "builders");
   return withFallback(
     () => fetchBuilders(campusSlug),
     () => getMockBuilders(campusSlug),
@@ -205,17 +234,39 @@ export async function getBuilders(campusSlug = null) {
   );
 }
 
+export async function getAllBuilders(campusSlug = null) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory", "builders");
+  return withFallback(
+    () => fetchAllBuilders(campusSlug),
+    () => getMockBuilders(campusSlug),
+    `getAllBuilders(${campusSlug || "all"})`
+  );
+}
+
+export async function getBuilderByHandle(handle) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("directory", "builders");
+  return withFallback(
+    () => fetchBuilderByHandle(handle),
+    () => getMockBuilderByHandle(handle),
+    `getBuilderByHandle(${handle})`
+  );
+}
+
 export async function getStories() {
   "use cache";
   cacheLife("minutes");
-  cacheTag("directory");
+  cacheTag("directory", "stories");
   return withFallback(fetchStories, getMockStories, "getStories");
 }
 
 export async function getStoryBySlug(slug) {
   "use cache";
   cacheLife("minutes");
-  cacheTag("directory");
+  cacheTag("directory", "stories");
   const stories = await getStories();
   return stories.find((s) => s.slug === slug) || null;
 }

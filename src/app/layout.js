@@ -6,6 +6,7 @@ import {
   DM_Mono,
 } from "next/font/google";
 import localFont from "next/font/local";
+import AppFeedbackLayer from "@/components/ui/AppFeedbackLayer";
 import "./globals.css";
 
 const satoshi = localFont({
@@ -77,6 +78,7 @@ export default function RootLayout({ children }) {
     >
       <body className="min-h-full bg-[#F7F7F8] text-[#0B0C0E] font-sans selection:bg-[#0B0C0E] selection:text-white">
         {children}
+        <AppFeedbackLayer />
       </body>
     </html>
   );

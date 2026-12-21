@@ -192,7 +192,7 @@ export default function FitGlyph({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full select-none ${className}`}
+      className={`relative w-full overflow-hidden select-none ${className}`}
       aria-hidden="true"
     >
       {/* Hidden 100px reference measurer (off-flow) */}

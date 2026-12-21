@@ -4,11 +4,30 @@ import { isSupabaseConfigured } from "@/backend/supabase/config";
 import { createServerSupabaseClient } from "@/backend/supabase/server";
 import { provisionBuilderForUser } from "@/backend/services/auth.service";
 
+// Lightweight per-user in-memory sliding window (20 toggles / 60s per instance)
+const RATE_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX = 20;
+const recentByUser = new Map();
+
+function isRateLimited(userId) {
+  const now = Date.now();
+  const list = (recentByUser.get(userId) || []).filter(
+    (ts) => now - ts < RATE_WINDOW_MS
+  );
+  if (list.length >= RATE_LIMIT_MAX) {
+    recentByUser.set(userId, list);
+    return true;
+  }
+  list.push(now);
+  recentByUser.set(userId, list);
+  return false;
+}
+
 /**
  * POST /api/products/[slug]/upvote
- * Toggles the authenticated builder's upvote on an approved product.
- * The Postgres trigger `trg_sync_product_upvote_count` atomically updates
- * `public.products.upvote_count`.
+ * Atomically toggles the authenticated builder's upvote on an approved product.
+ * Blocks self-upvotes & co-builder upvotes, rate-limits spam toggling, and
+ * revalidates only ranking-affected cache tags (not stories).
  */
 export async function POST(_request, { params }) {
   if (!isSupabaseConfigured()) {
@@ -40,11 +59,58 @@ export async function POST(_request, { params }) {
       );
     }
 
+    if (isRateLimited(user.id)) {
+      return NextResponse.json(
+        { error: "Too many upvote requests. Please slow down." },
+        { status: 429 }
+      );
+    }
+
     const builder = await provisionBuilderForUser(supabase, user);
 
+    // Preferred path: atomic Postgres RPC (`0010_ranking_hardening.sql`)
+    const { data: rpcRows, error: rpcErr } = await supabase.rpc(
+      "toggle_product_upvote",
+      { p_slug: slug }
+    );
+
+    if (!rpcErr && Array.isArray(rpcRows) && rpcRows[0]) {
+      revalidateTag("products", { expire: 0 });
+      revalidateTag("leaderboard", { expire: 0 });
+      revalidateTag("builders", { expire: 0 });
+
+      return NextResponse.json({
+        ok: true,
+        slug,
+        upvoted: Boolean(rpcRows[0].upvoted),
+        upvotes: rpcRows[0].upvote_count,
+      });
+    }
+
+    if (rpcErr) {
+      const rpcMsg = String(rpcErr.message || "");
+      if (rpcMsg.includes("SELF_UPVOTE_FORBIDDEN")) {
+        return NextResponse.json(
+          { error: "You can't upvote a product you built." },
+          { status: 400 }
+        );
+      }
+      if (rpcMsg.includes("Product not found")) {
+        return NextResponse.json(
+          { error: "Product not found" },
+          { status: 404 }
+        );
+      }
+      // Only fall back when migration 0010 RPC isn't installed yet
+      if (!rpcMsg.includes("toggle_product_upvote")) {
+        throw rpcErr;
+      }
+    }
+
+    // Fallback path if migration 0010 hasn't been executed yet
     const { data: product, error: prodErr } = await supabase
       .from("products")
-      .select("id, slug, upvote_count")
+      .select("id, slug, submitted_by, upvote_count")
       .eq("slug", slug)
       .eq("status", "approved")
       .maybeSingle();
@@ -57,34 +123,52 @@ export async function POST(_request, { params }) {
       );
     }
 
-    // Check if the builder already upvoted this product
-    const { data: existing, error: existErr } = await supabase
+    if (product.submitted_by === builder.id) {
+      return NextResponse.json(
+        { error: "You can't upvote a product you built." },
+        { status: 400 }
+      );
+    }
+
+    // Also block co-builders from upvoting
+    try {
+      const { data: collabRow } = await supabase
+        .from("product_collaborators")
+        .select("product_id")
+        .eq("product_id", product.id)
+        .eq("builder_id", builder.id)
+        .maybeSingle();
+      if (collabRow) {
+        return NextResponse.json(
+          { error: "You can't upvote a product you built." },
+          { status: 400 }
+        );
+      }
+    } catch {
+      // Ignore if 0008 isn't applied yet
+    }
+
+    const { data: deletedRows, error: delErr } = await supabase
       .from("upvotes")
-      .select("id")
+      .delete()
       .eq("product_id", product.id)
       .eq("builder_id", builder.id)
-      .maybeSingle();
+      .select("id");
 
-    if (existErr) throw existErr;
+    if (delErr) throw delErr;
 
     let upvoted = false;
-    if (existing) {
-      const { error: delErr } = await supabase
+    if (!deletedRows || deletedRows.length === 0) {
+      const { error: insErr } = await supabase
         .from("upvotes")
-        .delete()
-        .eq("id", existing.id);
-      if (delErr) throw delErr;
-      upvoted = false;
-    } else {
-      const { error: insErr } = await supabase.from("upvotes").insert({
-        product_id: product.id,
-        builder_id: builder.id,
-      });
+        .upsert(
+          { product_id: product.id, builder_id: builder.id },
+          { onConflict: "product_id,builder_id", ignoreDuplicates: true }
+        );
       if (insErr) throw insErr;
       upvoted = true;
     }
 
-    // Read updated atomic counter
     const { data: refreshed, error: refErr } = await supabase
       .from("products")
       .select("upvote_count")
@@ -93,7 +177,9 @@ export async function POST(_request, { params }) {
 
     if (refErr) throw refErr;
 
-    revalidateTag("directory", "max");
+    revalidateTag("products", { expire: 0 });
+    revalidateTag("leaderboard", { expire: 0 });
+    revalidateTag("builders", { expire: 0 });
 
     return NextResponse.json({
       ok: true,

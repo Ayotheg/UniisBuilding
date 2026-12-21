@@ -9,11 +9,7 @@ export const CAMPUSES = [
     color: "#6D28D9",
     trend: "up",
     landmarks: ["Obanla", "Obakekere", "South Gate", "North Gate"],
-    communities: [
-      { name: "FUTA Techies", url: "https://x.com" },
-      { name: "GDG FUTA", url: "https://gdg.community.dev" },
-      { name: "FUTA Acceleration Hub", url: "https://x.com" },
-    ],
+    communities: [],
   },
   {
     slug: "unilag",
@@ -25,10 +21,7 @@ export const CAMPUSES = [
     color: "#991B1B",
     trend: "up",
     landmarks: ["Akoka", "Moremi", "New Hall", "Faculty of Science"],
-    communities: [
-      { name: "DSC UNILAG", url: "https://gdg.community.dev" },
-      { name: "ECX UNILAG", url: "https://x.com" },
-    ],
+    communities: [],
   },
   {
     slug: "oau",
@@ -40,10 +33,7 @@ export const CAMPUSES = [
     color: "#1E3A8A",
     trend: "up",
     landmarks: ["SUB", "Amphi Theatre", "Angola", "White House"],
-    communities: [
-      { name: "OAU Tech Circle", url: "https://x.com" },
-      { name: "GDG OAU", url: "https://gdg.community.dev" },
-    ],
+    communities: [],
   },
   {
     slug: "lautech",
@@ -55,7 +45,7 @@ export const CAMPUSES = [
     color: "#B45309",
     trend: "down",
     landmarks: ["Under-G", "Adenike", "Stadium", "1200LT"],
-    communities: [{ name: "LAUTECH Devs", url: "https://x.com" }],
+    communities: [],
   },
   {
     slug: "ui",
@@ -67,7 +57,7 @@ export const CAMPUSES = [
     color: "#1D4ED8",
     trend: "up",
     landmarks: ["Agbowo", "Zik Hall", "Bello Hall", "SUB"],
-    communities: [{ name: "UI Dev Circle", url: "https://x.com" }],
+    communities: [],
   },
   {
     slug: "cu",
@@ -79,6 +69,6 @@ export const CAMPUSES = [
     color: "#7E22CE",
     trend: "down",
     landmarks: ["CST", "Hebron", "Daniel Hall", "CLDS"],
-    communities: [{ name: "CU DevSoc", url: "https://x.com" }],
+    communities: [],
   },
 ];

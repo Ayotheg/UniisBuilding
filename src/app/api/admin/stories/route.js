@@ -55,7 +55,8 @@ export async function POST(request) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    revalidateTag("directory", "max");
+    revalidateTag("directory", { expire: 0 });
+    revalidateTag("stories", { expire: 0 });
 
     return NextResponse.json({ ok: true, story: result.story });
   } catch (err) {

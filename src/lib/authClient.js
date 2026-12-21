@@ -14,8 +14,24 @@ export async function signInWithGoogle(nextPath = "/discover") {
     return { mode: "mock" };
   }
 
+  const safeNext =
+    typeof nextPath === "string" &&
+    nextPath.startsWith("/") &&
+    !nextPath.startsWith("//")
+      ? nextPath
+      : "/discover";
+
+  // Store desired post-login destination in a short-lived cookie so `redirectTo`
+  // stays an exact query-free match for Supabase's Redirect URLs allowlist
+  // (e.g. `https://uniisbuilding.vercel.app/auth/callback`).
+  try {
+    document.cookie = `unibuilds_auth_next=${encodeURIComponent(safeNext)}; Path=/; Max-Age=600; SameSite=Lax`;
+  } catch {
+    // Ignore if cookies are blocked
+  }
+
   const supabase = createBrowserSupabaseClient();
-  const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
+  const redirectTo = `${window.location.origin}/auth/callback`;
 
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",

@@ -20,15 +20,20 @@ import {
   Wrench,
   UsersThree,
   Shapes,
+  UserPlus,
+  X,
 } from "@phosphor-icons/react";
 import {
   uploadProductLogo,
   submitProduct,
   submitCommunity,
+  searchRegisteredBuilders,
 } from "@/lib/submissionsClient";
+import Avatar from "@/components/ui/Avatar";
 import { signInWithGoogle } from "@/lib/authClient";
 import { useUserProfile } from "@/lib/userProfileStore";
 import SegmentedNav from "@/components/shell/SegmentedNav";
+import BackButton from "@/components/ui/BackButton";
 
 const SUBMIT_TYPE_TABS = [
   { key: "product", label: "Product" },
@@ -63,6 +68,19 @@ export default function SubmitProductForm({
   const [commUrl, setCommUrl] = useState("");
   const [submittedCommunity, setSubmittedCommunity] = useState(null);
 
+  // Always sync active tab & campus when navigating via query params (e.g. /submit?type=community)
+  useEffect(() => {
+    setSubmitType(queryType);
+  }, [queryType]);
+
+  useEffect(() => {
+    if (queryNewCampus) {
+      setCampusSlug("__other__");
+    } else if (queryCampus) {
+      setCampusSlug(queryCampus);
+    }
+  }, [queryCampus, queryNewCampus]);
+
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
   const [liveUrl, setLiveUrl] = useState("");
@@ -76,6 +94,12 @@ export default function SubmitProductForm({
   const [category, setCategory] = useState(categories[0]?.slug || "utilities");
   const [altTo, setAltTo] = useState("");
   const [description, setDescription] = useState("");
+
+  // Co-builder / collaborator tagging (registered users by @handle, any campus)
+  const [collaborators, setCollaborators] = useState([]);
+  const [collabQuery, setCollabQuery] = useState("");
+  const [collabResults, setCollabResults] = useState([]);
+  const [searchingCollab, setSearchingCollab] = useState(false);
 
   const [logoUrl, setLogoUrl] = useState("");
   const [logoPreview, setLogoPreview] = useState("");
@@ -97,6 +121,58 @@ export default function SubmitProductForm({
       setCampusSlug(profile.campusSlug);
     }
   }, [hydrated, profile?.campusSlug, queryCampus, queryNewCampus, campuses]);
+
+  // Live search registered builders by @handle or name across all campuses
+  useEffect(() => {
+    const cleaned = collabQuery.trim().replace(/^@/, "");
+    if (cleaned.length < 2) {
+      setCollabResults([]);
+      setSearchingCollab(false);
+      return;
+    }
+
+    let active = true;
+    setSearchingCollab(true);
+    const timer = setTimeout(async () => {
+      const results = await searchRegisteredBuilders(cleaned);
+      if (!active) return;
+      const ownHandle = (profile?.handle || "").toLowerCase();
+      const taken = new Set(collaborators.map((c) => c.handle.toLowerCase()));
+      setCollabResults(
+        results.filter(
+          (b) =>
+            b.handle.toLowerCase() !== ownHandle &&
+            !taken.has(b.handle.toLowerCase())
+        )
+      );
+      setSearchingCollab(false);
+    }, 220);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [collabQuery, collaborators, profile?.handle]);
+
+  const addCollaborator = (builder) => {
+    if (collaborators.length >= 4) return;
+    if (
+      collaborators.some(
+        (c) => c.handle.toLowerCase() === builder.handle.toLowerCase()
+      )
+    ) {
+      return;
+    }
+    setCollaborators((prev) => [...prev, builder]);
+    setCollabQuery("");
+    setCollabResults([]);
+  };
+
+  const removeCollaborator = (handle) => {
+    setCollaborators((prev) =>
+      prev.filter((c) => c.handle.toLowerCase() !== handle.toLowerCase())
+    );
+  };
 
   const handleLogoSelected = async (e) => {
     const file = e.target.files?.[0];
@@ -189,6 +265,7 @@ export default function SubmitProductForm({
         liveUrl: normalizedUrl,
         altTo: altTo.trim() || undefined,
         description: description.trim() || undefined,
+        collaboratorHandles: collaborators.map((c) => c.handle),
         logoUrl: logoUrl || undefined,
         darkLogoWell,
       });
@@ -234,23 +311,39 @@ export default function SubmitProductForm({
       return;
     }
 
-    const targetCampusSlug =
-      campusSlug === "__other__" ? campuses[0]?.slug || "futa" : campusSlug;
+    const isNewCampus = campusSlug === "__other__";
+    if (isNewCampus && newCampusName.trim().length < 3) {
+      setErrorMsg("Enter your university's full name (e.g. Babcock University).");
+      return;
+    }
 
     setSubmitting(true);
     try {
       const res = await submitCommunity({
         name: trimmedName,
         url: trimmedUrl,
-        campusSlug: targetCampusSlug,
+        campusSlug: isNewCampus ? undefined : campusSlug,
+        newCampus: isNewCampus
+          ? {
+              name: newCampusName.trim(),
+              short: newCampusShort.trim(),
+              city: newCampusCity.trim(),
+              state: newCampusState.trim(),
+            }
+          : undefined,
       });
       setSubmittedCommunity(
         res.community || {
           name: trimmedName,
-          campusSlug: targetCampusSlug,
-          campusShort:
-            campuses.find((c) => c.slug === targetCampusSlug)?.short ||
-            targetCampusSlug.toUpperCase(),
+          campusSlug: isNewCampus
+            ? (newCampusShort.trim() || newCampusName.trim())
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+            : campusSlug,
+          campusShort: isNewCampus
+            ? (newCampusShort.trim() || newCampusName.trim()).toUpperCase()
+            : campuses.find((c) => c.slug === campusSlug)?.short ||
+              campusSlug.toUpperCase(),
         }
       );
     } catch (err) {
@@ -270,6 +363,9 @@ export default function SubmitProductForm({
     setLiveUrl("");
     setAltTo("");
     setDescription("");
+    setCollaborators([]);
+    setCollabQuery("");
+    setCollabResults([]);
     setLogoUrl("");
     setLogoPreview("");
     setDarkLogoWell(false);
@@ -371,17 +467,54 @@ export default function SubmitProductForm({
     tagline.trim() || "One-line summary of the campus problem you solve";
   const previewBuilderFirst = (profile?.name || "You").split(" ")[0];
 
+  // Strict browse-only gate: guests cannot access the product/community submission form
+  if (hydrated && !authenticated) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
+        <BackButton fallbackHref="/discover" label="Back" />
+
+        <div className="card-ring rounded-3xl bg-white p-6 sm:p-8 text-center space-y-5">
+          <div className="space-y-1.5">
+            <h1 className="font-title text-[22px] sm:text-[25px] font-bold tracking-[-0.025em] text-[#0B0C0E]">
+              Sign in to submit
+            </h1>
+            <p className="mx-auto max-w-sm text-[14px] leading-relaxed text-[#6B7280]">
+              You&apos;re browsing as a guest. Sign in with Google to submit a
+              campus product or community and claim credit on your builder
+              profile.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              signInWithGoogle(
+                submitType === "community" ? "/submit?type=community" : "/submit"
+              )
+            }
+            className="inline-flex h-11 w-full max-w-xs items-center justify-center gap-2.5 rounded-xl bg-[#0B0C0E] px-5 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+          >
+            <span>Continue with Google</span>
+          </button>
+
+          <div>
+            <Link
+              href="/discover"
+              className="text-[13px] font-medium text-[#6B7280] hover:text-[#0B0C0E]"
+            >
+              Keep browsing as guest
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-xl px-4 py-6 sm:px-6 sm:py-10 lg:max-w-5xl lg:px-8">
       {/* Top Back + Title */}
       <div className="mb-6 space-y-2 lg:mb-8">
-        <Link
-          href="/discover"
-          className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-[13.5px] font-medium text-[#525866] transition-colors duration-150 hover:bg-[#EFEFF2] hover:text-[#0B0C0E]"
-        >
-          <ArrowLeft size={15} weight="regular" />
-          <span>Back to Discover</span>
-        </Link>
+        <BackButton fallbackHref="/discover" label="Back" />
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -397,15 +530,34 @@ export default function SubmitProductForm({
             </p>
           </div>
 
-          <SegmentedNav
-            items={SUBMIT_TYPE_TABS}
-            activeKey={submitType}
-            onChange={(next) => {
-              setErrorMsg("");
-              setSubmitType(next);
-            }}
-            ariaLabel="Submission type"
-          />
+          <div
+            role="tablist"
+            aria-label="Submission type"
+            className="inline-flex w-fit shrink-0 items-center gap-1 rounded-full bg-[#EFEFF2] p-1"
+          >
+            {SUBMIT_TYPE_TABS.map((tab) => {
+              const active = submitType === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setErrorMsg("");
+                    setSubmitType(tab.key);
+                  }}
+                  className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+                    active
+                      ? "bg-[#0B0C0E] text-white shadow-2xs"
+                      : "text-[#525866] hover:text-[#0B0C0E]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -476,11 +628,7 @@ export default function SubmitProductForm({
                     University *
                   </span>
                   <select
-                    value={
-                      campusSlug === "__other__"
-                        ? campuses[0]?.slug || "futa"
-                        : campusSlug
-                    }
+                    value={campusSlug}
                     onChange={(e) => setCampusSlug(e.target.value)}
                     className="h-11 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[14px] text-[#0B0C0E] focus:border-[#0B0C0E] focus:outline-none"
                   >
@@ -489,8 +637,49 @@ export default function SubmitProductForm({
                         {c.short} — {c.name}
                       </option>
                     ))}
+                    <option value="__other__">
+                      + My university isn&apos;t listed (request new campus)
+                    </option>
                   </select>
                 </label>
+
+                {campusSlug === "__other__" && (
+                  <div className="space-y-3 rounded-2xl border border-[#E2E4E9] bg-[#F7F7F8] p-4">
+                    <p className="text-[12.5px] font-medium text-[#3F4450]">
+                      Put your university on UniBuilds
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <label className="block space-y-1 sm:col-span-2">
+                        <span className="text-[12px] font-medium text-[#525866]">
+                          University full name *
+                        </span>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Babcock University"
+                          value={newCampusName}
+                          onChange={(e) => setNewCampusName(e.target.value)}
+                          className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[12px] font-medium text-[#525866]">
+                          Acronym
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={12}
+                          placeholder="e.g. BU"
+                          value={newCampusShort}
+                          onChange={(e) =>
+                            setNewCampusShort(e.target.value.toUpperCase())
+                          }
+                          className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] font-semibold uppercase text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                )}
 
                 <label className="block space-y-1.5">
                   <span className="text-[13px] font-medium text-[#3F4450]">
@@ -575,9 +764,9 @@ export default function SubmitProductForm({
                   type="button"
                   onClick={clearLogo}
                   aria-label="Remove logo"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[#8C93A3] hover:bg-[#EFEFF2] hover:text-[#C83E4D] cursor-pointer"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#C83E4D]/25 bg-[#C83E4D]/[0.08] text-[#C83E4D] hover:bg-[#C83E4D]/15 cursor-pointer"
                 >
-                  <Trash size={16} weight="regular" />
+                  <Trash size={16} weight="bold" />
                 </button>
               )}
 
@@ -740,8 +929,8 @@ export default function SubmitProductForm({
                 </label>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block space-y-1">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block min-w-0 space-y-1">
                   <span className="text-[12px] font-medium text-[#525866]">
                     City (optional)
                   </span>
@@ -750,11 +939,11 @@ export default function SubmitProductForm({
                     placeholder="e.g. Ilishan-Remo"
                     value={newCampusCity}
                     onChange={(e) => setNewCampusCity(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                    className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
                   />
                 </label>
 
-                <label className="block space-y-1">
+                <label className="block min-w-0 space-y-1">
                   <span className="text-[12px] font-medium text-[#525866]">
                     State (optional)
                   </span>
@@ -763,7 +952,7 @@ export default function SubmitProductForm({
                     placeholder="e.g. Ogun"
                     value={newCampusState}
                     onChange={(e) => setNewCampusState(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                    className="h-10 w-full min-w-0 rounded-xl border border-[#E2E4E9] bg-white px-3 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
                   />
                 </label>
               </div>
@@ -799,6 +988,121 @@ export default function SubmitProductForm({
               className="w-full resize-none rounded-xl border border-[#E2E4E9] bg-white p-3.5 text-[16px] sm:text-[14px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
             />
           </label>
+
+          {/* Tag Co-Builders / Collaborators (registered users across ANY campus) */}
+          <div className="space-y-2 border-t border-[#F0F1F4] pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#3F4450]">
+                <UserPlus size={15} weight="duotone" className="text-[#525866]" />
+                <span>
+                  Tag co-builders{" "}
+                  <span className="font-normal text-[#8C93A3]">(optional)</span>
+                </span>
+              </span>
+              <span className="font-mono text-[11px] text-[#8C93A3]">
+                {collaborators.length}/4
+              </span>
+            </div>
+
+            {collaborators.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {collaborators.map((c) => (
+                  <span
+                    key={c.handle}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E4E9] bg-[#F7F7F8] py-1 pr-2 pl-1.5 text-[12.5px] font-medium text-[#0B0C0E]"
+                  >
+                    <Avatar
+                      src={c.avatarUrl}
+                      name={c.name}
+                      initials={c.initials}
+                      bg={c.avatarBg}
+                      size="sm"
+                      className="!h-5 !w-5 !text-[9px]"
+                    />
+                    <span>@{c.handle}</span>
+                    {c.campusShort && (
+                      <span className="font-mono text-[10.5px] text-[#8C93A3]">
+                        · {c.campusShort}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeCollaborator(c.handle)}
+                      aria-label={`Remove @${c.handle}`}
+                      className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full text-[#8C93A3] hover:bg-[#E5E7EB] hover:text-[#0B0C0E] cursor-pointer"
+                    >
+                      <X size={10} weight="bold" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {collaborators.length < 4 && (
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Search registered @username (any school)..."
+                  value={collabQuery}
+                  onChange={(e) => setCollabQuery(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-[#E2E4E9] bg-white px-3.5 text-[16px] sm:text-[13.5px] text-[#0B0C0E] placeholder:text-[#9CA3AF] focus:border-[#0B0C0E] focus:outline-none"
+                />
+
+                {collabQuery.trim().replace(/^@/, "").length >= 2 && (
+                  <div className="card-ring absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-2xl bg-white shadow-lg">
+                    {searchingCollab ? (
+                      <p className="px-3.5 py-2.5 text-[12.5px] text-[#8C93A3]">
+                        Searching registered builders…
+                      </p>
+                    ) : collabResults.length === 0 ? (
+                      <p className="px-3.5 py-2.5 text-[12.5px] text-[#8C93A3]">
+                        No registered builder found. Make sure they signed in
+                        and have a username.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-[#F0F1F4]">
+                        {collabResults.map((b) => (
+                          <button
+                            key={b.handle}
+                            type="button"
+                            onClick={() => addCollaborator(b)}
+                            className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors duration-150 hover:bg-[#FAFAFC] cursor-pointer"
+                          >
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <Avatar
+                                src={b.avatarUrl}
+                                name={b.name}
+                                initials={b.initials}
+                                bg={b.avatarBg}
+                                size="sm"
+                              />
+                              <span className="min-w-0">
+                                <span className="block truncate text-[13.5px] font-semibold text-[#0B0C0E]">
+                                  {b.name}
+                                </span>
+                                <span className="block truncate font-mono text-[11.5px] text-[#8C93A3]">
+                                  @{b.handle}
+                                  {b.campusShort ? ` · ${b.campusShort}` : ""}
+                                </span>
+                              </span>
+                            </span>
+                            <span className="shrink-0 rounded-lg bg-[#EFEFF2] px-2 py-1 text-[11.5px] font-medium text-[#0B0C0E]">
+                              + Tag
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <p className="text-[12px] text-[#8C93A3]">
+              Built this with a teammate? Tag their UniBuilds @username—even if
+              they attend another school—so it shows on both profiles.
+            </p>
+          </div>
         </div>
 
         {/* Submit CTA */}

@@ -4,6 +4,7 @@ import { getStories } from "@/lib/queries";
 import SectionHeader from "@/components/ui/SectionHeader";
 import Pill from "@/components/ui/Pill";
 import Avatar from "@/components/ui/Avatar";
+import BackButton from "@/components/ui/BackButton";
 import StoryViewCounter from "@/components/stories/StoryViewCounter";
 
 export const metadata = {
@@ -16,7 +17,9 @@ export default async function StoriesIndexPage() {
   const stories = await getStories();
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-6 md:py-12 lg:px-8">
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 md:space-y-8 md:py-10 lg:px-8">
+      <BackButton fallbackHref="/discover" label="Back" />
+
       <SectionHeader
         title="Builder stories"
         subtitle="Inside the dorm rooms and faculty corridors where campus tools get shipped"

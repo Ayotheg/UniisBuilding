@@ -1,15 +1,27 @@
 import Link from "next/link";
 import { ArrowUpRight } from "@/lib/icons";
 
-export default function LeaderboardTable({ campuses, metric, startRank = 4 }) {
+export default function LeaderboardTable({
+  campuses = [],
+  metric,
+  startRank = 4,
+  showFullLeaderboardLink = false,
+  totalCampuses = 0,
+}) {
   return (
     <div className="card-ring overflow-hidden rounded-2xl bg-white">
       <div className="divide-y divide-[#F0F1F4]">
+        {campuses.length === 0 && !showFullLeaderboardLink && (
+          <div className="px-5 py-8 text-center text-[13.5px] text-[#6B7280]">
+            No universities match your search.
+          </div>
+        )}
+
         {campuses.map((campus, idx) => {
-          const rank = startRank + idx;
+          const rank = campus.displayRank ?? startRank + idx;
           const value =
             metric === "upvotes" ? campus.totalUpvotes : campus.productCount;
-          const isUp = campus.trend !== "down";
+          const trend = campus.trend || "flat";
 
           return (
             <Link
@@ -36,11 +48,15 @@ export default function LeaderboardTable({ campuses, metric, startRank = 4 }) {
                 <span className="inline-flex items-center gap-1.5 font-numbers tabular-nums text-[14px] font-semibold text-[#0B0C0E]">
                   <span
                     className={`text-[10px] ${
-                      isUp ? "text-[#059669]" : "text-[#C83E4D]"
+                      trend === "up"
+                        ? "text-[#059669]"
+                        : trend === "down"
+                          ? "text-[#C83E4D]"
+                          : "text-[#9CA3AF]"
                     }`}
                     aria-hidden="true"
                   >
-                    {isUp ? "▲" : "▼"}
+                    {trend === "up" ? "▲" : trend === "down" ? "▼" : "—"}
                   </span>
                   <span>{value}</span>
                 </span>
@@ -54,9 +70,31 @@ export default function LeaderboardTable({ campuses, metric, startRank = 4 }) {
           );
         })}
 
+        {/* On /discover preview: link to full standalone /leaderboard page */}
+        {showFullLeaderboardLink && (
+          <Link
+            href="/leaderboard"
+            className="group flex h-14 items-center justify-between gap-4 bg-[#FAFAFC]/80 px-4 sm:px-5 text-[13.5px] font-medium text-[#0B0C0E] transition-colors duration-150 hover:bg-[#F4F5F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1D4ED8]"
+          >
+            <span>
+              View full leaderboard
+              {totalCampuses > 0 && (
+                <span className="ml-1.5 font-numbers tabular-nums text-[#6B7280]">
+                  ({totalCampuses} campuses)
+                </span>
+              )}
+            </span>
+            <ArrowUpRight
+              size={15}
+              weight="regular"
+              className="text-[#6B7280] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#0B0C0E]"
+            />
+          </Link>
+        )}
+
         {/* Final dashed CTA row */}
         <Link
-          href="/submit?newCampus=1"
+          href="/campuses/claim"
           className="group flex h-16 items-center justify-between gap-4 border-t border-dashed border-[#E2E4E9] bg-[#FAFAFC]/60 px-4 sm:px-5 text-[14px] font-medium text-[#3F4450] transition-colors duration-150 hover:bg-[#FAFAFC] hover:text-[#0B0C0E] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1D4ED8]"
         >
           <span>Put your campus on the map</span>

@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  friendlyErrorMessage,
+  isBrowserOffline,
+  showToast,
+} from "@/lib/toast";
 
 /**
  * Contract Bridge: User Profile & Preferences Store Adapter.
@@ -18,12 +23,12 @@ const SESSION_DISMISS_KEY = "unibuilds.campus_prompt_dismissed.session";
 const CHANGE_EVENT = "unibuilds:profile-updated";
 
 export const DEFAULT_USER_PROFILE = {
-  id: "mock-user-1",
-  name: "Samuel Adeyemi",
-  handle: "sambuilds",
-  email: "sambuilds@gmail.com",
+  id: null,
+  name: "Guest",
+  handle: "guest",
+  email: "",
   avatarUrl: null,
-  initials: "SA",
+  initials: "G",
   avatarBg: "#181A1F",
   campusSlug: null,
   customCampusRequest: null,
@@ -33,8 +38,8 @@ export const DEFAULT_USER_PROFILE = {
     approvals: true,
     weeklyDigest: false,
   },
-  submittedCount: 3,
-  upvotedCount: 12,
+  submittedCount: 0,
+  upvotedCount: 0,
   upvotedProductSlugs: [],
 };
 
@@ -139,20 +144,53 @@ export async function updateUserProfile(patch) {
   }
 
   if (cachedAuthState.authenticated) {
-    const res = await fetch("/api/me", {
-      method: "PATCH",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
+    if (isBrowserOffline()) {
+      showToast("You're offline", "error");
+      return cachedAuthState.profile || readStoredProfile();
+    }
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data?.profile) {
-        cachedAuthState.profile = data.profile;
-        broadcastProfile(data.profile, true);
-        return data.profile;
+    const previous = cachedAuthState.profile || readStoredProfile();
+    const optimistic = {
+      ...previous,
+      ...patch,
+      notifications: patch.notifications
+        ? { ...(previous.notifications || {}), ...patch.notifications }
+        : previous.notifications,
+    };
+
+    // Instant optimistic UI update (0ms) before network roundtrip
+    cachedAuthState.profile = optimistic;
+    broadcastProfile(optimistic, true);
+
+    try {
+      const res = await fetch("/api/me", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.profile) {
+          cachedAuthState.profile = data.profile;
+          broadcastProfile(data.profile, true);
+          return data.profile;
+        }
+        return optimistic;
       }
+
+      const errData = await res.json().catch(() => ({}));
+      // Roll back optimistic state if server rejected the update
+      cachedAuthState.profile = previous;
+      broadcastProfile(previous, true);
+      showToast(errData?.error || "Couldn't save", "error");
+      return previous;
+    } catch (err) {
+      cachedAuthState.profile = previous;
+      broadcastProfile(previous, true);
+      showToast(friendlyErrorMessage(err, "Couldn't save"), "error");
+      return previous;
     }
   }
 
@@ -192,6 +230,27 @@ export function dismissCampusPromptForSession() {
   } catch {
     // Ignore
   }
+}
+
+export function resetUserProfileCache() {
+  cachedAuthState = {
+    checked: false,
+    authenticated: false,
+    profile: null,
+    inflight: null,
+  };
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem("unibuilds.local_admin_products.v1");
+    window.localStorage.removeItem("unibuilds.local_admin_campuses.v1");
+    window.localStorage.removeItem("unibuilds.local_admin_communities.v1");
+    window.localStorage.removeItem("unibuilds.local_editor_stories.v1");
+    window.sessionStorage.removeItem(SESSION_DISMISS_KEY);
+  } catch {
+    // Ignore
+  }
+  broadcastProfile(DEFAULT_USER_PROFILE, false);
 }
 
 /**

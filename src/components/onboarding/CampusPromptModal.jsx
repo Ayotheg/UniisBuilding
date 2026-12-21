@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Check, X, Buildings } from "@phosphor-icons/react";
 import { CAMPUSES } from "@/data/campuses";
 import {
@@ -13,14 +13,15 @@ import {
 
 export default function CampusPromptModal() {
   const pathname = usePathname();
-  const { profile, hydrated } = useUserProfile();
+  const router = useRouter();
+  const { profile, authenticated, hydrated } = useUserProfile();
   const [open, setOpen] = useState(false);
   const [showCustomInput, setShowCustomInput] = useState(false);
   const [customSchool, setCustomSchool] = useState("");
   const [savedLabel, setSavedLabel] = useState(null);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !authenticated) return;
     // Never prompt if school is already captured or dismissed this session
     if (profile.campusSlug || profile.customCampusRequest) return;
     if (isCampusPromptDismissedThisSession()) return;
@@ -102,6 +103,7 @@ export default function CampusPromptModal() {
   const handleSelectCampus = async (campus) => {
     setSavedLabel(campus.short);
     await saveUserCampus(campus.slug, null);
+    router.refresh();
     setTimeout(() => {
       setOpen(false);
     }, 700);
@@ -113,6 +115,7 @@ export default function CampusPromptModal() {
     if (!trimmed) return;
     setSavedLabel(trimmed);
     await saveUserCampus(null, trimmed);
+    router.refresh();
     setTimeout(() => {
       setOpen(false);
     }, 700);

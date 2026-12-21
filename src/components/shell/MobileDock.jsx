@@ -6,7 +6,7 @@ import {
   Compass,
   Buildings,
   PlusSquare,
-  Trophy,
+  UsersThree,
 } from "@phosphor-icons/react";
 
 const DOCK_ITEMS = [
@@ -20,10 +20,10 @@ const DOCK_ITEMS = [
     emphasized: true,
   },
   {
-    key: "leaderboard",
-    href: "/discover#leaderboard",
-    label: "Leaderboard",
-    Icon: Trophy,
+    key: "builders",
+    href: "/builders",
+    label: "Builders",
+    Icon: UsersThree,
   },
 ];
 
@@ -34,9 +34,20 @@ export default function MobileDock() {
     ? null
     : pathname?.startsWith("/submit")
       ? "submit"
-      : pathname?.startsWith("/campus") || pathname?.startsWith("/campuses")
+      : pathname?.startsWith("/campus")
         ? "campuses"
-        : "discover";
+        : pathname?.startsWith("/builder")
+          ? "builders"
+          : pathname === "/discover" || pathname?.startsWith("/stories")
+            ? "discover"
+            : null;
+
+  const handleDockClick = (e, key) => {
+    if (key === "discover" && pathname === "/discover") {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   return (
     <div
@@ -53,6 +64,7 @@ export default function MobileDock() {
             <Link
               key={key}
               href={href}
+              onClick={(e) => handleDockClick(e, key)}
               aria-label={label}
               aria-current={isActive ? "page" : undefined}
               className={`flex items-center justify-center transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${

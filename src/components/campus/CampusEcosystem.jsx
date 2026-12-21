@@ -66,13 +66,12 @@ export default function CampusEcosystem({ campus, builders = [] }) {
         {builders.length > 0 ? (
           <div className="divide-y divide-[#F0F1F4] overflow-hidden rounded-[20px] border border-[#E8E9EF] bg-white">
             {builders.map((builder) => {
-              const shippedCount =
-                (builder.products?.length || 1) + (builder.moreCount || 0);
+              const shippedCount = builder.products?.length ?? 0;
 
               return (
                 <Link
                   key={builder.handle}
-                  href="/discover#builders"
+                  href={`/builder/${builder.handle}`}
                   className="group flex items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
@@ -192,58 +191,80 @@ export default function CampusEcosystem({ campus, builders = [] }) {
         </div>
 
         {/* Inner White Communities Sleeve */}
-        <div className="divide-y divide-[#F0F1F4] overflow-hidden rounded-[20px] border border-[#E8E9EF] bg-white">
-          {campus.communities.map((comm) => {
-            const { Icon, kind } = getCommunityMeta(comm.name);
-            return (
-              <a
-                key={comm.name}
-                href={comm.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  {/* Samsung-squircle community emblem */}
-                  <span className="samsung-squircle-stage relative flex h-10 w-10 shrink-0 items-center justify-center text-[#181A1F]">
-                    <Icon size={19} weight="duotone" />
-                    <span
-                      aria-hidden="true"
-                      className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-white"
-                      style={{ backgroundColor: campus.color }}
-                    />
-                  </span>
+        {campus.communities.length > 0 ? (
+          <div className="divide-y divide-[#F0F1F4] overflow-hidden rounded-[20px] border border-[#E8E9EF] bg-white">
+            {campus.communities.map((comm) => {
+              const { Icon, kind } = getCommunityMeta(comm.name);
+              return (
+                <a
+                  key={comm.name}
+                  href={comm.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-center justify-between gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[#FAFAFC] focus:outline-none focus-visible:bg-[#FAFAFC]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {/* Samsung-squircle community emblem */}
+                    <span className="samsung-squircle-stage relative flex h-10 w-10 shrink-0 items-center justify-center text-[#181A1F]">
+                      <Icon size={19} weight="duotone" />
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-white"
+                        style={{ backgroundColor: campus.color }}
+                      />
+                    </span>
 
-                  <div className="min-w-0">
-                    <p className="truncate font-title text-[14.5px] font-bold tracking-[-0.015em] text-[#0B0C0E] group-hover:text-[#1D4ED8] transition-colors duration-150">
-                      {comm.name}
-                    </p>
-                    <p className="mt-0.5 truncate text-[12px] text-[#6B7280]">
-                      {kind}
-                    </p>
+                    <div className="min-w-0">
+                      <p className="truncate font-title text-[14.5px] font-bold tracking-[-0.015em] text-[#0B0C0E] group-hover:text-[#1D4ED8] transition-colors duration-150">
+                        {comm.name}
+                      </p>
+                      <p className="mt-0.5 truncate text-[12px] text-[#6B7280]">
+                        {kind}
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-[#F4F5F8] px-2.5 text-[11.5px] font-medium text-[#3F4450] transition-colors duration-150 group-hover:bg-[#0B0C0E] group-hover:text-white">
-                  <span>Visit</span>
-                  <ArrowUpRight size={12} weight="bold" />
-                </span>
-              </a>
-            );
-          })}
+                  <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-[#F4F5F8] px-2.5 text-[11.5px] font-medium text-[#3F4450] transition-colors duration-150 group-hover:bg-[#0B0C0E] group-hover:text-white">
+                    <span>Visit</span>
+                    <ArrowUpRight size={12} weight="bold" />
+                  </span>
+                </a>
+              );
+            })}
 
-          {/* Subtle add-community footer row */}
-          <Link
-            href={`/submit?type=community&campus=${campus.slug}`}
-            className="group flex items-center justify-between gap-2 bg-[#FAFAFC]/70 px-4 py-2.5 text-[12.5px] font-medium text-[#6B7280] transition-colors duration-150 hover:bg-[#FAFAFC] hover:text-[#0B0C0E]"
-          >
-            <span>Lead a student club?</span>
-            <span className="inline-flex items-center gap-1 text-[#1D4ED8]">
-              <Plus size={12} weight="bold" />
-              <span>Add community</span>
+            {/* Subtle add-community footer row */}
+            <Link
+              href={`/submit?type=community&campus=${campus.slug}`}
+              className="group flex items-center justify-between gap-2 bg-[#FAFAFC]/70 px-4 py-2.5 text-[12.5px] font-medium text-[#6B7280] transition-colors duration-150 hover:bg-[#FAFAFC] hover:text-[#0B0C0E]"
+            >
+              <span>Lead a student club?</span>
+              <span className="inline-flex items-center gap-1 text-[#1D4ED8]">
+                <Plus size={12} weight="bold" />
+                <span>Add community</span>
+              </span>
+            </Link>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center rounded-[20px] border border-dashed border-[#DDE0E8] bg-white px-5 py-8 text-center">
+            <span className="samsung-squircle-stage flex h-11 w-11 items-center justify-center text-[#181A1F]">
+              <UsersThree size={20} weight="duotone" />
             </span>
-          </Link>
-        </div>
+            <p className="mt-3 font-title text-[15px] font-bold text-[#0B0C0E]">
+              No communities listed at {campus.short} yet
+            </p>
+            <p className="mt-1 max-w-xs text-[12.5px] text-[#6B7280]">
+              Lead a tech club, GDG chapter, or startup hub? Put your community
+              link here.
+            </p>
+            <Link
+              href={`/submit?type=community&campus=${campus.slug}`}
+              className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B0C0E] px-3.5 text-[12.5px] font-medium text-white transition-colors duration-150 hover:bg-[#1E2026]"
+            >
+              <Plus size={14} weight="bold" />
+              <span>Add community</span>
+            </Link>
+          </div>
+        )}
       </div>
     </section>
   );
